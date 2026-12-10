@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -199,9 +198,12 @@ describe('starter.modules.json', () => {
   });
 
   it('tags only self-contained lines; multi-line statements use :start/:end blocks', () => {
-    const files = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' })
-      .split('\0')
-      .filter((file) => /\.(ts|mjs|js|ya?ml)$/.test(file));
+    const skipped = /^(node_modules|dist|coverage|src\/generated)(\/|$)/;
+    const files = readdirSync('.', { recursive: true })
+      .map(String)
+      .filter(
+        (file) => !skipped.test(file) && /\.(ts|mjs|js|ya?ml)$/.test(file),
+      );
     const offenders = [];
     for (const file of files) {
       readFileSync(file, 'utf8')
