@@ -449,16 +449,18 @@ function stepStage(root, inputs, plan, manifest) {
     }
     log(`Removed module "${name}"`);
   }
+  // The staged copy is the final project: setup-only files, scripts and @setup blocks go now, so
+  // step 6 validates exactly what step 7 applies.
+  for (const file of manifest.setupOnly.paths)
+    rmSync(path.join(project, file), { recursive: true, force: true });
 
   const { identity } = manifest;
-  const isSetupOnly = isUnder(manifest.setupOnly.paths);
   const packageNameFiles = new Set(identity.packageNameFiles);
   const databaseNameFiles = new Set(identity.databaseNameFiles);
-  // Setup-only files describe the starter itself (and hold marker fixtures); step 8 deletes them.
   transformTextFiles(
     project,
     (text, file) => {
-      let next = applyMarkers(text, plan);
+      let next = removeSetupBlocks(applyMarkers(text, plan));
       next = next.split(identity.displayName).join(inputs.displayName);
       if (packageNameFiles.has(file))
         next = next.split(identity.packageName).join(inputs.packageName);
@@ -468,9 +470,7 @@ function stepStage(root, inputs, plan, manifest) {
     },
     {
       exclude: (file) =>
-        isSetupOnly(file) ||
-        file === 'package-lock.json' ||
-        file.startsWith(`${MIGRATIONS}/`),
+        file === 'package-lock.json' || file.startsWith(`${MIGRATIONS}/`),
     },
   );
 
@@ -491,10 +491,14 @@ function stepStage(root, inputs, plan, manifest) {
     );
   }
   const pkgFile = path.join(project, 'package.json');
-  writeJson(
-    pkgFile,
-    setPackageMetadata(readJson(pkgFile), inputs, plan.removed, manifest),
+  const pkg = setPackageMetadata(
+    readJson(pkgFile),
+    inputs,
+    plan.removed,
+    manifest,
   );
+  for (const script of manifest.setupOnly.scripts) delete pkg.scripts[script];
+  writeJson(pkgFile, pkg);
   const licenseFile = path.join(project, 'LICENSE');
   writeFileSync(
     licenseFile,

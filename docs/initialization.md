@@ -38,11 +38,11 @@ Example `init.json` for the minimal profile (`.github/ci/init-minimal.json` is t
 
 1. Inputs, Node.js and tools are checked; the plan is printed.
 2. The tree must be committed and clean (untracked files included) and not initialized before.
-3. A copy of `HEAD` is staged in the temporary directory. Unselected modules lose their directories, Prisma schema files, seeds, tests, docs, packages, environment variables, Compose services and every line or block tagged `@module <name>`.
+3. A copy of `HEAD` is staged in the temporary directory. Unselected modules lose their directories, Prisma schema files, seeds, tests, docs, packages, environment variables, Compose services and every line or block tagged `@module <name>`. Setup-only files (this document, the init script and its tests, `starter.modules.json`, `.github/ci/`), the `init` script and `@setup` blocks are removed from the copy too, so it is exactly the project you get.
 4. `npm install` reconciles the lockfile (and `allowScripts`); `npm ci` proves it.
 5. When a module with Prisma models was removed, the migration history is replaced by one baseline migration generated from the remaining schema (`prisma migrate diff --from-empty`). `openapi.json` is regenerated.
 6. `npm run validate` runs on the staged copy, followed by identity and residue checks (removed modules' names, packages, OpenAPI tags and leftover markers).
 7. The staged result replaces your tracked files (ignored files such as `.env` stay), `npm ci` runs and `.starter-kit.json` records the starter version, standards version, profile and modules.
-8. Setup-only files (this document, the init script and its tests, `starter.modules.json`, `.github/ci/`) are removed.
+8. Leftover setup-only files are removed from the working tree, then Prettier, lint and typecheck run once more.
 
 Nothing is committed, and no database is touched: after initialization, run `docker compose up -d`, `npm run db:migrate`, `npm run test:coverage` and `npm run test:e2e`, then commit.
