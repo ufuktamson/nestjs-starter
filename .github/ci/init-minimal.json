@@ -1,0 +1,9 @@
+{
+  "displayName": "Acme Inventory API",
+  "packageName": "acme-inventory",
+  "description": "Inventory service for Acme warehouses.",
+  "copyrightHolder": "Acme Ltd.",
+  "databaseName": "acme_inventory",
+  "problemTypeBaseUrl": "https://errors.acme.example/problems",
+  "modules": []
+}

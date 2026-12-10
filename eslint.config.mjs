@@ -68,7 +68,7 @@ export default defineConfig(
       'src/core/config/**/*.ts',
       'src/modules/*/config.ts',
       'src/integrations/*/config.ts',
-      'src/integrations/telemetry/register.ts',
+      'src/integrations/telemetry/register.ts', // @module telemetry
     ],
     rules: { 'no-restricted-properties': 'off' },
   },

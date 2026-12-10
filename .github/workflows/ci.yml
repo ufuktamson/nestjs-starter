@@ -1,0 +1,126 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITLEAKS_VERSION: '8.30.1'
+          GITLEAKS_ENABLE_COMMENTS: 'false'
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: 'false'
+          GITLEAKS_ENABLE_SUMMARY: 'false'
+      # The action scans an event-specific range and exposes the pinned binary on PATH.
+      - name: Scan full Git history
+        run: gitleaks git --redact --log-opts=--all .
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run validate
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm audit signatures
+
+  tests:
+    # @setup:start
+    name: tests (${{ matrix.profile }})
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [full, minimal]
+    # @setup:end
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:18.7-alpine@sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: app_ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U app -d app_ci" --health-interval 2s --health-timeout 3s --health-retries 30
+      # @module redis:start
+      redis:
+        image: redis:8.8.6-alpine3.23@sha256:f2a81bb5cd94f961ba0975cad64f47f2c0bf4efc2b360ce77b5422092b728a73
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 2s --health-timeout 3s --health-retries 30
+      # @module redis:end
+    env:
+      # Throwaway service containers of this job only; never a real credential.
+      DATABASE_URL: postgresql://app:ci-only-password@127.0.0.1:5432/app_ci
+      REDIS_URL: redis://127.0.0.1:6379/0 # @module redis
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # @setup:start
+      - name: Initialize the minimal profile (non-default identity, every optional module removed)
+        if: matrix.profile == 'minimal'
+        run: node scripts/init-project.mjs --config .github/ci/init-minimal.json
+      # @setup:end
+      - name: Migrations and seeds (twice, to prove idempotence)
+        run: |
+          npm run db:migrate
+          npm run build
+          npm run db:seed
+          npm run db:seed
+      - run: npm run test:coverage
+      - run: npm run test:e2e
+
+  docker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compose with generated throwaway secrets
+        run: |
+          cp .env.example .env
+          password="$(openssl rand -hex 24)"
+          sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=${password}/" .env
+          sed -i "s/^JWT_ACCESS_SECRET=.*/JWT_ACCESS_SECRET=$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=')/" .env # @module auth
+          docker compose up --detach --build --wait
+      - name: Readiness, Problem Details and security headers
+        run: |
+          curl --fail --silent --show-error http://127.0.0.1:3000/health/ready
+          status="$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:3000/v1/nowhere)"
+          test "$status" = 404
+          headers="$(curl --silent --dump-header - --output /dev/null http://127.0.0.1:3000/health/live)"
+          echo "$headers"
+          for header in content-security-policy strict-transport-security x-content-type-options; do
+            echo "$headers" | grep --ignore-case --quiet "^$header:" || { echo "missing $header"; exit 1; }
+          done
+      - name: Logs
+        if: always()
+        run: docker compose logs

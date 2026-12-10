@@ -1,0 +1,243 @@
+import assert from 'node:assert/strict';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { describe, it } from 'node:test';
+
+import {
+  applyMarkers,
+  baselineMigrationName,
+  deriveProfile,
+  findResidue,
+  pruneAllowScripts,
+  removeSetupBlocks,
+  setApiIdentity,
+  setCopyright,
+  setPackageMetadata,
+  setReadmeTitle,
+} from './init-project.mjs';
+
+const manifest = JSON.parse(readFileSync('starter.modules.json', 'utf8'));
+const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
+
+describe('applyMarkers', () => {
+  const source = [
+    "import { A } from './a.js'; // @module a",
+    "import { B } from './b.js'; // @module b",
+    '  // @module a:start',
+    '  a(),',
+    '  // @module a:end',
+    'REDIS_URL=redis://x # @module b',
+    '<!-- @module b:start -->',
+    'Docs about b.',
+    '<!-- @module b:end -->',
+    'core();',
+  ].join('\n');
+
+  it('removes lines and blocks of removed modules and strips markers of kept ones', () => {
+    assert.equal(
+      applyMarkers(source, { removed: ['b'], kept: ['a'] }),
+      ["import { A } from './a.js';", '  a(),', 'core();'].join('\n'),
+    );
+    assert.equal(
+      applyMarkers(source, { removed: ['a'], kept: ['b'] }),
+      [
+        "import { B } from './b.js';",
+        'REDIS_URL=redis://x',
+        'Docs about b.',
+        'core();',
+      ].join('\n'),
+    );
+  });
+
+  it('does not confuse module names that share a prefix', () => {
+    assert.equal(
+      applyMarkers('x(); // @module authz', { removed: ['auth'] }),
+      'x(); // @module authz',
+    );
+  });
+
+  it('refuses an unterminated block', () => {
+    assert.throws(
+      () => applyMarkers('// @module a:start\nx', { removed: ['a'] }),
+      /Unterminated/,
+    );
+  });
+});
+
+describe('identity and metadata', () => {
+  it('writes the API title and problem type base URL', () => {
+    const source = readFileSync('src/core/openapi/api-info.ts', 'utf8');
+    const written = setApiIdentity(source, {
+      displayName: 'Acme API',
+      problemTypeBaseUrl: 'https://errors.acme.example',
+    });
+    assert.match(written, /title: 'Acme API'/);
+    assert.match(
+      written,
+      /PROBLEM_TYPE_BASE_URL: string \| undefined =\s*'https:\/\/errors\.acme\.example';/,
+    );
+    assert.match(
+      setApiIdentity(written, {
+        displayName: 'Acme API',
+        problemTypeBaseUrl: null,
+      }),
+      /PROBLEM_TYPE_BASE_URL: string \| undefined = undefined;/,
+    );
+    assert.throws(() =>
+      setApiIdentity('export {}', {
+        displayName: 'x',
+        problemTypeBaseUrl: null,
+      }),
+    );
+  });
+
+  it('sets package metadata and drops removed modules’ packages', () => {
+    const next = setPackageMetadata(
+      pkg,
+      {
+        packageName: 'acme-api',
+        description: 'Acme.',
+        copyrightHolder: 'Acme Ltd.',
+      },
+      ['queue', 'redis'],
+      manifest,
+    );
+    assert.equal(next.name, 'acme-api');
+    assert.equal(next.version, '0.1.0');
+    for (const name of ['bullmq', '@nestjs/bullmq', 'ioredis'])
+      assert.equal(next.dependencies[name], undefined);
+    assert.ok(next.dependencies['@nestjs/core']);
+  });
+
+  it('keeps allowScripts decisions only for installed packages', () => {
+    const next = pruneAllowScripts(
+      { allowScripts: { argon2: false, prisma: false } },
+      { packages: { '': {}, 'node_modules/prisma': {} } },
+    );
+    assert.deepEqual(next.allowScripts, { prisma: false });
+  });
+
+  it('rewrites LICENSE, README and setup blocks', () => {
+    assert.equal(
+      setCopyright('Copyright (c) 2026 Someone\n', 'Acme', 2027),
+      'Copyright (c) 2027 Acme\n',
+    );
+    assert.equal(
+      setReadmeTitle(
+        '# Starter\n\nOld text.\n\n## Next\n',
+        'Acme API',
+        'New text.',
+      ),
+      '# Acme API\n\nNew text.\n\n## Next\n',
+    );
+    assert.equal(
+      removeSetupBlocks('a\n<!-- @setup:start -->\nb\n<!-- @setup:end -->\nc'),
+      'a\nc',
+    );
+  });
+
+  it('derives profiles and migration names', () => {
+    assert.equal(
+      deriveProfile(manifest, Object.keys(manifest.modules)),
+      'full',
+    );
+    assert.equal(deriveProfile(manifest, []), 'minimal');
+    assert.equal(deriveProfile(manifest, ['users']), 'custom');
+    assert.equal(
+      baselineMigrationName(new Date('2026-12-11T09:30:05Z')),
+      '20261211093005_init',
+    );
+  });
+});
+
+describe('starter.modules.json', () => {
+  const env = readFileSync('.env.example', 'utf8');
+
+  it('declares paths, packages, environment variables and dependencies that exist', () => {
+    for (const [name, module] of Object.entries(manifest.modules)) {
+      for (const file of module.paths.filter(
+        (entry) => !entry.startsWith('docs/'),
+      )) {
+        assert.ok(existsSync(file), `${name}: ${file} is missing`);
+      }
+      for (const dependency of module.packages) {
+        assert.ok(
+          pkg.dependencies[dependency] ?? pkg.devDependencies[dependency],
+          `${name}: ${dependency}`,
+        );
+      }
+      for (const variable of module.env)
+        assert.ok(
+          env.includes(variable),
+          `${name}: ${variable} not in .env.example`,
+        );
+      for (const required of module.dependsOn)
+        assert.ok(manifest.modules[required], `${name}: ${required}`);
+    }
+  });
+
+  it('gives every directory under src/modules and src/integrations an owner, except notes', () => {
+    const owned = new Set(
+      Object.values(manifest.modules).flatMap((module) => module.paths),
+    );
+    for (const area of ['src/modules', 'src/integrations']) {
+      for (const dir of readdirSync(area)) {
+        if (dir === 'notes') continue;
+        assert.ok(owned.has(`${area}/${dir}`), `${area}/${dir} has no owner`);
+      }
+    }
+  });
+});
+
+describe('findResidue', () => {
+  it('reports leftovers of removed modules, tags, packages and the starter identity', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'residue-'));
+    try {
+      mkdirSync(path.join(root, 'src'));
+      writeFileSync(
+        path.join(root, 'src/app.ts'),
+        "import { QueueModule } from './q.js';\n// @module redis\n",
+      );
+      writeFileSync(
+        path.join(root, 'README.md'),
+        '# Tamson NestJS Starter API\n',
+      );
+      writeFileSync(
+        path.join(root, 'package-lock.json'),
+        JSON.stringify({
+          packages: { '': { dependencies: { bullmq: '^6' } } },
+        }),
+      );
+      writeFileSync(
+        path.join(root, 'openapi.json'),
+        JSON.stringify({
+          paths: { '/v1/note-reports': { post: { tags: ['queue'] } } },
+        }),
+      );
+      const findings = findResidue(root, {
+        manifest,
+        removed: ['queue'],
+        inputs: { displayName: 'Acme API', databaseName: 'nestjs_starter' },
+      });
+      assert.deepEqual(findings.sort(), [
+        'README.md: "Tamson NestJS Starter API" (starter identity)',
+        'openapi.json: "note-reports" (removed module queue)',
+        'openapi.json: tag "queue" of removed module queue',
+        'package-lock.json: "bullmq" is still a direct dependency',
+        'src/app.ts: "QueueModule" (removed module queue)',
+        'src/app.ts: leftover @module marker',
+      ]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});

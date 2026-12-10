@@ -38,9 +38,7 @@ export function isAllowed(fromPath, toPath) {
   if (to.unit === undefined) return false;
   // The preload (src/instrument.ts) loads an integration's side-effect `register` entry.
   return (
-    to.entry === '' ||
-    to.entry === 'index' ||
-    (from.layer === 'root' && to.entry === 'register')
+    to.entry === 'index' || (from.layer === 'root' && to.entry === 'register')
   );
 }
 

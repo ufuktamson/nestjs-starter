@@ -11,11 +11,11 @@ test('core stays independent of modules, integrations and the root', () => {
     true,
   );
   assert.equal(
-    isAllowed(p('core/http/x.ts'), p('modules/users/index.ts')),
+    isAllowed(p('core/http/x.ts'), p('modules/customers/index.ts')),
     false,
   );
   assert.equal(
-    isAllowed(p('core/http/x.ts'), p('integrations/redis/index.ts')),
+    isAllowed(p('core/http/x.ts'), p('integrations/search/index.ts')),
     false,
   );
   assert.equal(isAllowed(p('core/http/x.ts'), p('app.module.ts')), false);
@@ -30,20 +30,26 @@ test('core stays independent of modules, integrations and the root', () => {
 
 test('modules use other modules only through their index and never integrations', () => {
   assert.equal(
-    isAllowed(p('modules/auth/a.ts'), p('modules/auth/dto/b.ts')),
+    isAllowed(p('modules/orders/a.ts'), p('modules/orders/dto/b.ts')),
     true,
   );
   assert.equal(
-    isAllowed(p('modules/auth/a.ts'), p('modules/users/index.js')),
+    isAllowed(p('modules/orders/a.ts'), p('modules/customers/index.js')),
     true,
   );
   assert.equal(
-    isAllowed(p('modules/auth/a.ts'), p('modules/users/users.service.js')),
+    isAllowed(
+      p('modules/orders/a.ts'),
+      p('modules/customers/customers.service.js'),
+    ),
     false,
   );
-  assert.equal(isAllowed(p('modules/auth/a.ts'), p('modules/users')), false);
   assert.equal(
-    isAllowed(p('modules/notes/a.ts'), p('integrations/redis/index.ts')),
+    isAllowed(p('modules/orders/a.ts'), p('modules/customers')),
+    false,
+  );
+  assert.equal(
+    isAllowed(p('modules/notes/a.ts'), p('integrations/search/index.ts')),
     false,
   );
   assert.equal(isAllowed(p('modules/notes/a.ts'), p('main.ts')), false);
@@ -51,48 +57,51 @@ test('modules use other modules only through their index and never integrations'
 
 test('integrations may use modules and each other through their index', () => {
   assert.equal(
-    isAllowed(p('integrations/queue/a.ts'), p('modules/notes/index.js')),
+    isAllowed(p('integrations/mailer/a.ts'), p('modules/notes/index.js')),
     true,
   );
   assert.equal(
     isAllowed(
-      p('integrations/queue/a.ts'),
+      p('integrations/mailer/a.ts'),
       p('modules/notes/notes.service.js'),
     ),
     false,
   );
   assert.equal(
-    isAllowed(p('integrations/queue/a.ts'), p('integrations/redis/index.js')),
+    isAllowed(p('integrations/mailer/a.ts'), p('integrations/search/index.js')),
     true,
   );
   assert.equal(
     isAllowed(
-      p('integrations/queue/a.ts'),
-      p('integrations/redis/redis.client.js'),
+      p('integrations/mailer/a.ts'),
+      p('integrations/search/search.client.js'),
     ),
     false,
   );
 });
 
 test('the composition root reaches modules through their index', () => {
-  assert.equal(isAllowed(p('app.module.ts'), p('modules/auth/index.js')), true);
   assert.equal(
-    isAllowed(p('app.module.ts'), p('modules/auth/auth.module.js')),
+    isAllowed(p('app.module.ts'), p('modules/orders/index.js')),
+    true,
+  );
+  assert.equal(
+    isAllowed(p('app.module.ts'), p('modules/orders/auth.module.js')),
     false,
   );
   assert.equal(isAllowed(p('cli/openapi.ts'), p('openapi.ts')), true);
   assert.equal(
-    isAllowed(p('instrument.ts'), p('integrations/telemetry/register.js')),
+    isAllowed(p('instrument.ts'), p('integrations/tracing/register.js')),
     true,
   );
   assert.equal(
-    isAllowed(p('modules/notes/a.ts'), p('integrations/telemetry/register.js')),
+    isAllowed(p('modules/notes/a.ts'), p('integrations/tracing/register.js')),
     false,
   );
   assert.equal(
     isAllowed(
-      p('integrations/queue/a.ts'),
-      p('integrations/telemetry/register.js'),
+      p('integrations/mailer/a.ts'),
+      p('integrations/tracing/register.js'),
     ),
     false,
   );

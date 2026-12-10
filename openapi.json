@@ -18,7 +18,10 @@
                   ],
                   "properties": {
                     "status": {
-                      "enum": ["ok", "degraded"],
+                      "enum": [
+                        "ok",
+                        "degraded"
+                      ],
                       "example": "ok"
                     },
                     "error": {
@@ -49,7 +52,10 @@
                   ],
                   "properties": {
                     "status": {
-                      "enum": ["error", "shutting_down"],
+                      "enum": [
+                        "error",
+                        "shutting_down"
+                      ],
                       "example": "error"
                     },
                     "error": {
@@ -81,7 +87,9 @@
           }
         },
         "summary": "The process is running",
-        "tags": ["health"],
+        "tags": [
+          "health"
+        ],
         "security": []
       }
     },
@@ -98,7 +106,9 @@
           }
         },
         "summary": "Every dependency is reachable",
-        "tags": ["health"],
+        "tags": [
+          "health"
+        ],
         "security": []
       }
     },
@@ -180,7 +190,9 @@
           }
         },
         "summary": "List notes, newest first (cursor pagination)",
-        "tags": ["notes"],
+        "tags": [
+          "notes"
+        ],
         "security": [
           {
             "bearerAuth": []
@@ -253,7 +265,9 @@
           }
         },
         "summary": "Create a note",
-        "tags": ["notes"],
+        "tags": [
+          "notes"
+        ],
         "security": [
           {
             "bearerAuth": []
@@ -348,7 +362,9 @@
           }
         },
         "summary": "Get a note",
-        "tags": ["notes"],
+        "tags": [
+          "notes"
+        ],
         "security": [
           {
             "bearerAuth": []
@@ -451,7 +467,9 @@
           }
         },
         "summary": "Update a note",
-        "tags": ["notes"],
+        "tags": [
+          "notes"
+        ],
         "security": [
           {
             "bearerAuth": []
@@ -537,7 +555,9 @@
           }
         },
         "summary": "Delete a note",
-        "tags": ["notes"],
+        "tags": [
+          "notes"
+        ],
         "security": [
           {
             "bearerAuth": []
@@ -636,7 +656,9 @@
           }
         },
         "summary": "Create an account",
-        "tags": ["users"],
+        "tags": [
+          "users"
+        ],
         "security": []
       }
     },
@@ -677,7 +699,9 @@
           }
         },
         "summary": "The signed-in user",
-        "tags": ["users"],
+        "tags": [
+          "users"
+        ],
         "security": [
           {
             "bearerAuth": []
@@ -772,7 +796,9 @@
           }
         },
         "summary": "Sign in with email and password",
-        "tags": ["auth"],
+        "tags": [
+          "auth"
+        ],
         "security": []
       }
     },
@@ -880,7 +906,9 @@
           }
         },
         "summary": "Rotate the refresh token and issue a new token pair",
-        "tags": ["auth"],
+        "tags": [
+          "auth"
+        ],
         "security": []
       }
     },
@@ -925,7 +953,9 @@
           }
         },
         "summary": "Sign out: revoke the token family",
-        "tags": ["auth"],
+        "tags": [
+          "auth"
+        ],
         "security": []
       }
     },
@@ -1018,7 +1048,9 @@
           }
         },
         "summary": "Change the password",
-        "tags": ["auth"],
+        "tags": [
+          "auth"
+        ],
         "security": [
           {
             "bearerAuth": []
@@ -1124,7 +1156,9 @@
           }
         },
         "summary": "List users (permission users:read)",
-        "tags": ["rbac"],
+        "tags": [
+          "rbac"
+        ],
         "security": [
           {
             "bearerAuth": []
@@ -1253,7 +1287,9 @@
           }
         },
         "summary": "Replace a user’s roles (permission users:manage)",
-        "tags": ["rbac"],
+        "tags": [
+          "rbac"
+        ],
         "security": [
           {
             "bearerAuth": []
@@ -1381,7 +1417,9 @@
           }
         },
         "summary": "Deactivate an account and revoke all of its sessions (permission users:manage)",
-        "tags": ["rbac"],
+        "tags": [
+          "rbac"
+        ],
         "security": [
           {
             "bearerAuth": []
@@ -1426,7 +1464,9 @@
           }
         },
         "summary": "Request a note statistics report (processed by a BullMQ worker)",
-        "tags": ["queue"],
+        "tags": [
+          "queue"
+        ],
         "security": [
           {
             "bearerAuth": []
@@ -1521,7 +1561,9 @@
           }
         },
         "summary": "Get a note statistics report",
-        "tags": ["queue"],
+        "tags": [
+          "queue"
+        ],
         "security": [
           {
             "bearerAuth": []
@@ -1545,7 +1587,11 @@
         "properties": {
           "status": {
             "type": "string",
-            "enum": ["up", "degraded", "down"],
+            "enum": [
+              "up",
+              "degraded",
+              "down"
+            ],
             "description": "The status of this health indicator"
           },
           "responseTime": {
@@ -1557,18 +1603,28 @@
             "description": "Whether this result was served from the cache"
           }
         },
-        "required": ["status"]
+        "required": [
+          "status"
+        ]
       },
       "TerminusHealthCheckResult": {
         "type": "object",
         "properties": {
           "status": {
             "type": "string",
-            "enum": ["error", "ok", "degraded", "shutting_down"],
+            "enum": [
+              "error",
+              "ok",
+              "degraded",
+              "shutting_down"
+            ],
             "example": "ok"
           },
           "info": {
-            "type": ["object", "null"],
+            "type": [
+              "object",
+              "null"
+            ],
             "additionalProperties": {
               "allOf": [
                 {
@@ -1588,7 +1644,10 @@
             }
           },
           "error": {
-            "type": ["object", "null"],
+            "type": [
+              "object",
+              "null"
+            ],
             "additionalProperties": {
               "allOf": [
                 {
@@ -1623,7 +1682,10 @@
             }
           }
         },
-        "required": ["status", "details"]
+        "required": [
+          "status",
+          "details"
+        ]
       },
       "NoteDto": {
         "type": "object",
@@ -1647,13 +1709,22 @@
             "format": "date-time"
           }
         },
-        "required": ["id", "title", "body", "createdAt", "updatedAt"]
+        "required": [
+          "id",
+          "title",
+          "body",
+          "createdAt",
+          "updatedAt"
+        ]
       },
       "NotePageDto": {
         "type": "object",
         "properties": {
           "nextCursor": {
-            "type": ["string", "null"],
+            "type": [
+              "string",
+              "null"
+            ],
             "description": "Null on the last page."
           },
           "data": {
@@ -1663,7 +1734,10 @@
             }
           }
         },
-        "required": ["nextCursor", "data"]
+        "required": [
+          "nextCursor",
+          "data"
+        ]
       },
       "CreateNoteDto": {
         "type": "object",
@@ -1679,7 +1753,9 @@
             "default": ""
           }
         },
-        "required": ["title"]
+        "required": [
+          "title"
+        ]
       },
       "UpdateNoteDto": {
         "type": "object",
@@ -1715,7 +1791,11 @@
             "maxLength": 60
           }
         },
-        "required": ["email", "password", "displayName"]
+        "required": [
+          "email",
+          "password",
+          "displayName"
+        ]
       },
       "CurrentUserDto": {
         "type": "object",
@@ -1737,7 +1817,12 @@
             }
           }
         },
-        "required": ["id", "email", "displayName", "roles"]
+        "required": [
+          "id",
+          "email",
+          "displayName",
+          "roles"
+        ]
       },
       "CreateSessionDto": {
         "type": "object",
@@ -1757,7 +1842,10 @@
             "maxLength": 100
           }
         },
-        "required": ["email", "password"]
+        "required": [
+          "email",
+          "password"
+        ]
       },
       "TokenPairDto": {
         "type": "object",
@@ -1778,7 +1866,9 @@
           },
           "tokenType": {
             "type": "string",
-            "enum": ["Bearer"]
+            "enum": [
+              "Bearer"
+            ]
           }
         },
         "required": [
@@ -1797,7 +1887,9 @@
             "minLength": 1
           }
         },
-        "required": ["refreshToken"]
+        "required": [
+          "refreshToken"
+        ]
       },
       "ChangePasswordDto": {
         "type": "object",
@@ -1813,7 +1905,10 @@
             "maxLength": 128
           }
         },
-        "required": ["currentPassword", "newPassword"]
+        "required": [
+          "currentPassword",
+          "newPassword"
+        ]
       },
       "UserSummaryDto": {
         "type": "object",
@@ -1835,7 +1930,10 @@
             }
           },
           "deactivatedAt": {
-            "type": ["string", "null"],
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "createdAt": {
@@ -1856,7 +1954,10 @@
         "type": "object",
         "properties": {
           "nextCursor": {
-            "type": ["string", "null"],
+            "type": [
+              "string",
+              "null"
+            ],
             "description": "Null on the last page."
           },
           "data": {
@@ -1866,7 +1967,10 @@
             }
           }
         },
-        "required": ["nextCursor", "data"]
+        "required": [
+          "nextCursor",
+          "data"
+        ]
       },
       "SetRolesDto": {
         "type": "object",
@@ -1876,11 +1980,16 @@
             "description": "Replaces every role of the user.",
             "items": {
               "type": "string",
-              "enum": ["admin", "support"]
+              "enum": [
+                "admin",
+                "support"
+              ]
             }
           }
         },
-        "required": ["roles"]
+        "required": [
+          "roles"
+        ]
       },
       "NoteStatisticsDto": {
         "type": "object",
@@ -1892,7 +2001,10 @@
             "type": "integer"
           }
         },
-        "required": ["totalNotes", "createdLast7Days"]
+        "required": [
+          "totalNotes",
+          "createdLast7Days"
+        ]
       },
       "NoteReportDto": {
         "type": "object",
@@ -1903,13 +2015,21 @@
           },
           "status": {
             "type": "string",
-            "enum": ["queued", "running", "completed", "failed"]
+            "enum": [
+              "queued",
+              "running",
+              "completed",
+              "failed"
+            ]
           },
           "result": {
             "$ref": "#/components/schemas/NoteStatisticsDto"
           }
         },
-        "required": ["id", "status"]
+        "required": [
+          "id",
+          "status"
+        ]
       },
       "FieldErrorDto": {
         "type": "object",
@@ -1924,7 +2044,11 @@
             "type": "string"
           }
         },
-        "required": ["field", "code", "message"]
+        "required": [
+          "field",
+          "code",
+          "message"
+        ]
       },
       "ProblemDetailsDto": {
         "type": "object",
@@ -1958,7 +2082,12 @@
             }
           }
         },
-        "required": ["type", "title", "status", "code"]
+        "required": [
+          "type",
+          "title",
+          "status",
+          "code"
+        ]
       }
     },
     "securitySchemes": {

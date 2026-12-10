@@ -1,0 +1,83 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    ":semanticCommits",
+    "helpers:pinGitHubActionDigests"
+  ],
+  "schedule": ["* 0-5 * * 1"],
+  "minimumReleaseAge": "3 days",
+  "vulnerabilityAlerts": {
+    "minimumReleaseAge": null,
+    "schedule": ["at any time"]
+  },
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["* 0-5 1 * *"]
+  },
+  "packageRules": [
+    {
+      "description": "Runtime dependencies: fix(deps)",
+      "matchDepTypes": ["dependencies"],
+      "semanticCommitType": "fix",
+      "semanticCommitScope": "deps"
+    },
+    {
+      "description": "Dev dependencies and tooling: chore(deps)",
+      "matchDepTypes": ["devDependencies", "action"],
+      "semanticCommitType": "chore",
+      "semanticCommitScope": "deps"
+    },
+    {
+      "description": "Automerge dev dependency patch and minor updates after CI passes",
+      "matchDepTypes": ["devDependencies"],
+      "matchUpdateTypes": ["patch", "minor"],
+      "automerge": true
+    },
+    {
+      "description": "NestJS packages move together and are always reviewed",
+      "groupName": "NestJS",
+      "matchPackageNames": ["@nestjs/*"],
+      "automerge": false
+    },
+    {
+      "description": "Prisma CLI, client, adapter and instrumentation must match exactly and stay on 7.x until 8.0 is final and reviewed (ADR-0003)",
+      "groupName": "Prisma",
+      "matchPackageNames": ["prisma", "@prisma/*"],
+      "allowedVersions": "<8",
+      "automerge": false
+    },
+    {
+      "description": "PostgreSQL stays on 18 until Prisma lists 19 as supported (ADR-0003)",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["postgres"],
+      "allowedVersions": "<19"
+    },
+    {
+      "groupName": "OpenTelemetry",
+      "matchPackageNames": ["@opentelemetry/*", "import-in-the-middle"]
+    },
+    {
+      "groupName": "SWC",
+      "matchPackageNames": ["@swc/*", "unplugin-swc"]
+    },
+    {
+      "description": "TypeScript stays on 6.0.x (engineering-standards ADR-0004)",
+      "matchPackageNames": ["typescript"],
+      "allowedVersions": "<6.1.0"
+    },
+    {
+      "description": "Node.js stays on the 26 line (.nvmrc, engines, Docker image)",
+      "matchPackageNames": ["node", "@types/node"],
+      "allowedVersions": "<27"
+    },
+    {
+      "groupName": "Vitest",
+      "matchPackageNames": ["vitest", "@vitest/*"]
+    },
+    {
+      "groupName": "typescript-eslint",
+      "matchPackageNames": ["typescript-eslint", "@typescript-eslint/*"]
+    }
+  ]
+}

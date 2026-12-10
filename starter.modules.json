@@ -1,0 +1,154 @@
+{
+  "starter": "nestjs-starter",
+  "standardsVersion": "2026-12-baseline",
+  "markers": {
+    "module": "Lines tagged `@module <name>` and blocks between `@module <name>:start` and `@module <name>:end` belong to that module",
+    "setup": "Blocks between `@setup:start` and `@setup:end` are removed after initialization (step 8)"
+  },
+  "identity": {
+    "displayName": "Tamson NestJS Starter API",
+    "packageName": "nestjs-starter",
+    "databaseName": "nestjs_starter",
+    "file": "src/core/openapi/api-info.ts",
+    "packageNameFiles": [
+      "compose.yaml",
+      "src/modules/auth/config.ts",
+      "src/modules/auth/config.spec.ts",
+      "src/integrations/telemetry/config.ts",
+      "docs/modules/auth.md",
+      "docs/modules/telemetry.md"
+    ],
+    "databaseNameFiles": ["compose.yaml", ".env.example"]
+  },
+  "templateOnly": ["docs/verification.md", "docs/initialization.md"],
+  "setupOnly": {
+    "paths": [
+      "scripts/init-project.mjs",
+      "scripts/init-project.test.mjs",
+      "scripts/lib",
+      "starter.modules.json",
+      ".github/ci"
+    ],
+    "scripts": ["init"]
+  },
+  "modules": {
+    "users": {
+      "description": "Accounts: registration (can be disabled), current user, argon2id password hashing.",
+      "dependsOn": [],
+      "paths": [
+        "src/modules/users",
+        "prisma/schema/users.prisma",
+        "prisma/seed/users.ts",
+        "docs/modules/users.md"
+      ],
+      "packages": ["argon2"],
+      "env": ["REGISTRATION_ENABLED", "SEED_USER_PASSWORD"],
+      "openapiTags": ["users"],
+      "residue": [
+        "modules/users",
+        "argon2",
+        "REGISTRATION_ENABLED",
+        "SEED_USER_PASSWORD",
+        "UsersModule",
+        "model User "
+      ]
+    },
+    "auth": {
+      "description": "Reference auth API: sessions, refresh-token rotation with families, access-token guard.",
+      "dependsOn": ["users"],
+      "paths": [
+        "src/modules/auth",
+        "prisma/schema/auth.prisma",
+        "contracts",
+        "test/support/auth.ts",
+        "test/e2e/auth-journey.e2e-spec.ts",
+        "docs/modules/auth.md",
+        "docs/adr/0002-custom-session-module-for-the-reference-auth-api.md"
+      ],
+      "packages": ["@nestjs/jwt"],
+      "env": [
+        "JWT_ACCESS_SECRET",
+        "JWT_ISSUER",
+        "JWT_AUDIENCE",
+        "ACCESS_TOKEN_TTL_SECONDS",
+        "REFRESH_TOKEN_TTL_SECONDS",
+        "REFRESH_TOKEN_IDLE_SECONDS",
+        "REFRESH_REUSE_GRACE_SECONDS"
+      ],
+      "openapiTags": ["auth"],
+      "residue": [
+        "modules/auth",
+        "@nestjs/jwt",
+        "JWT_",
+        "REFRESH_",
+        "AuthModule",
+        "bearerAuth",
+        "auth_session"
+      ]
+    },
+    "rbac": {
+      "description": "Roles and permissions with admin endpoints to list users, assign roles and deactivate accounts.",
+      "dependsOn": ["auth"],
+      "paths": [
+        "src/modules/rbac",
+        "prisma/schema/rbac.prisma",
+        "prisma/seed/rbac.ts",
+        "docs/modules/rbac.md"
+      ],
+      "packages": [],
+      "env": [],
+      "openapiTags": ["rbac"],
+      "residue": ["modules/rbac", "RbacModule", "user_roles", "UserRole"]
+    },
+    "redis": {
+      "description": "Shared Redis client, readiness check, and Redis-backed cache and rate-limit stores.",
+      "dependsOn": [],
+      "paths": ["src/integrations/redis", "docs/modules/redis.md"],
+      "packages": ["ioredis"],
+      "env": ["REDIS_URL", "TEST_REDIS_URL", "REDIS_PORT", "COMPOSE_PROFILES"],
+      "openapiTags": [],
+      "residue": [
+        "integrations/redis",
+        "ioredis",
+        "REDIS_",
+        "RedisModule",
+        "redis:"
+      ]
+    },
+    "queue": {
+      "description": "BullMQ queue and worker with an example note-report job (202 plus status polling).",
+      "dependsOn": ["redis"],
+      "paths": ["src/integrations/queue", "docs/modules/queue.md"],
+      "packages": ["@nestjs/bullmq", "bullmq"],
+      "env": [],
+      "openapiTags": ["queue"],
+      "residue": ["integrations/queue", "bullmq", "QueueModule", "note-reports"]
+    },
+    "telemetry": {
+      "description": "OpenTelemetry traces over OTLP/HTTP, preloaded with --import; inert without an endpoint.",
+      "dependsOn": [],
+      "paths": [
+        "src/integrations/telemetry",
+        "test/e2e/telemetry.e2e-spec.ts",
+        "docs/modules/telemetry.md"
+      ],
+      "packages": [
+        "@opentelemetry/api",
+        "@opentelemetry/sdk-node",
+        "@opentelemetry/exporter-trace-otlp-http",
+        "@opentelemetry/auto-instrumentations-node",
+        "@prisma/instrumentation",
+        "import-in-the-middle"
+      ],
+      "env": ["OTEL_EXPORTER_OTLP_ENDPOINT", "OTEL_SERVICE_NAME"],
+      "openapiTags": [],
+      "residue": [
+        "integrations/telemetry",
+        "@opentelemetry",
+        "OTEL_",
+        "TelemetryModule",
+        "import-in-the-middle"
+      ]
+    }
+  }
+}

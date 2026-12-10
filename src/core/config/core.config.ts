@@ -22,6 +22,7 @@ import {
   optional,
   validateConfig,
 } from './parse-env.js';
+import { PROBLEM_TYPE_BASE_URL } from '../openapi/api-info.js';
 
 const NODE_ENVS = ['development', 'test', 'production'] as const;
 const LOG_LEVELS = [
@@ -150,7 +151,8 @@ export function loadCoreConfig(env: NodeJS.ProcessEnv): CoreConfig {
           : list(trustProxy),
     bodyLimit: optional(env.BODY_LIMIT) ?? '100kb',
     swaggerEnabled: boolean(env.SWAGGER_ENABLED, !isProduction) as boolean,
-    problemTypeBaseUrl: optional(env.PROBLEM_TYPE_BASE_URL),
+    problemTypeBaseUrl:
+      optional(env.PROBLEM_TYPE_BASE_URL) ?? PROBLEM_TYPE_BASE_URL,
     throttleLimit: integer(env.THROTTLE_LIMIT, 100),
     throttleTtlSeconds: integer(env.THROTTLE_TTL_SECONDS, 60),
   } satisfies Partial<CoreEnv>;

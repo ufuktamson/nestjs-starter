@@ -29,7 +29,8 @@
     "db:migrate": "prisma migrate deploy",
     "db:migrate:dev": "prisma migrate dev",
     "db:seed": "prisma db seed",
-    "validate": "npm run format:check && npm run lint && npm run typecheck && npm run knip && prisma validate && npm run openapi:check && npm test && npm run test:scripts"
+    "validate": "npm run format:check && npm run lint && npm run typecheck && npm run knip && prisma validate && npm run openapi:check && npm test && npm run test:scripts",
+    "init": "node scripts/init-project.mjs"
   },
   "allowScripts": {
     "@prisma/engines": false,

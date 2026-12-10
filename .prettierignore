@@ -4,3 +4,4 @@ coverage/
 src/generated/
 package-lock.json
 prisma/migrations/**/*.sql
+openapi.json
