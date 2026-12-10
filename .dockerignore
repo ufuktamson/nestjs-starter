@@ -1,0 +1,17 @@
+# Only what `npm ci` and the build need goes into the build context.
+.git
+.github
+node_modules
+dist
+coverage
+src/generated
+*.log
+.DS_Store
+
+# Never send local secrets into an image
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
