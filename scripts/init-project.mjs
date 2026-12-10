@@ -701,7 +701,7 @@ export function findResidue(project, { manifest, removed, inputs }) {
       if (text.includes(pattern))
         findings.push(`${file}: "${pattern}" (${kind})`);
     }
-    if (text.includes('@module '))
+    if (/@module\b/.test(text))
       findings.push(`${file}: leftover @module marker`);
   }
   return findings;

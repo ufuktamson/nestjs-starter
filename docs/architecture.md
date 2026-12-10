@@ -7,8 +7,8 @@ A modular monolith: one deployable NestJS application whose features are modules
 ```text
 src/main.ts, src/instrument.ts, src/app.module.ts, src/openapi.ts   composition root
         │
-        ├── src/modules/*        features that own tables (notes; optional users, auth, rbac)
-        ├── src/integrations/*   infrastructure adapters (optional redis, queue, telemetry)
+        ├── src/modules/*        features that own their tables (such as notes)
+        ├── src/integrations/*   infrastructure adapters
         ▼
 src/core/                        config, database, logging, http, security, health, openapi, cache, time
 ```

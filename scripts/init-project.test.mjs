@@ -236,6 +236,10 @@ describe('findResidue', () => {
         '# Tamson NestJS Starter API\n',
       );
       writeFileSync(
+        path.join(root, 'src/notes.ts'),
+        '/** Lines tagged `@module` are removed by init. */\n',
+      );
+      writeFileSync(
         path.join(root, 'package-lock.json'),
         JSON.stringify({
           packages: { '': { dependencies: { bullmq: '^6' } } },
@@ -259,6 +263,7 @@ describe('findResidue', () => {
         'package-lock.json: "bullmq" is still a direct dependency',
         'src/app.ts: "QueueModule" (removed module queue)',
         'src/app.ts: leftover @module marker',
+        'src/notes.ts: leftover @module marker',
       ]);
     } finally {
       rmSync(root, { recursive: true, force: true });

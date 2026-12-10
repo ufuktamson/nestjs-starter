@@ -15,10 +15,7 @@ import { NotesModule } from './modules/notes/index.js';
 import { RbacModule } from './modules/rbac/index.js'; // @module rbac
 import { UsersModule } from './modules/users/index.js'; // @module users
 
-/**
- * Composition root: the only place that knows which modules exist. Lines tagged `@module` are
- * removed by `npm run init` together with the module.
- */
+/** Composition root: the only place that knows which modules exist. */
 @Module({
   imports: [
     CoreModule.forRoot({
