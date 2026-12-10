@@ -9,11 +9,15 @@ import { PUBLIC_EXTENSION } from '../http/principal.js';
 import { API_INFO } from './api-info.js';
 import { FieldErrorDto, ProblemDetailsDto } from './problem-details.dto.js';
 
+/** @public Used by modules' OpenAPI document transforms. */
 export type Operation = Record<string, unknown> & {
   security?: Record<string, string[]>[];
 };
 
-/** Every operation of the document, as mutable objects. */
+/**
+ * Every operation of the document, as mutable objects.
+ * @public Used by modules' OpenAPI document transforms.
+ */
 export function operations(document: OpenAPIObject): Operation[] {
   return Object.values(document.paths).flatMap((item) =>
     Object.values(item as Record<string, unknown>).filter(
