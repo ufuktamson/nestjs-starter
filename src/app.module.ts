@@ -2,11 +2,13 @@ import { Module } from '@nestjs/common';
 
 import { CoreModule } from './core/core.module.js';
 import { QueueModule } from './integrations/queue/index.js'; // @module queue
+// @module redis:start
 import {
   RedisCacheStore,
   RedisModule,
   RedisThrottlerStorage,
-} from './integrations/redis/index.js'; // @module redis
+} from './integrations/redis/index.js';
+// @module redis:end
 import { TelemetryModule } from './integrations/telemetry/index.js'; // @module telemetry
 import { AuthModule } from './modules/auth/index.js'; // @module auth
 import { NotesModule } from './modules/notes/index.js';

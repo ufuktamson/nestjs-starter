@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -195,6 +196,25 @@ describe('starter.modules.json', () => {
         assert.ok(owned.has(`${area}/${dir}`), `${area}/${dir} has no owner`);
       }
     }
+  });
+
+  it('tags only self-contained lines; multi-line statements use :start/:end blocks', () => {
+    const files = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' })
+      .split('\0')
+      .filter((file) => /\.(ts|mjs|js|ya?ml)$/.test(file));
+    const offenders = [];
+    for (const file of files) {
+      readFileSync(file, 'utf8')
+        .split('\n')
+        .forEach((line, index) => {
+          if (!/@module [a-z]+(\s|$)/.test(line) || /:(start|end)\b/.test(line))
+            return;
+          const code = line.replace(/\s*(\/\/|#).*$/, '').trim();
+          if (/^[\]})]/.test(code) || /[[{(]$/.test(code))
+            offenders.push(`${file}:${index + 1}`);
+        });
+    }
+    assert.deepEqual(offenders, []);
   });
 });
 
