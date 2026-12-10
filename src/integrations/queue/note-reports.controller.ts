@@ -73,9 +73,13 @@ export class NoteReportsController {
   async getNoteReport(
     @Param() params: NoteReportIdParams,
   ): Promise<NoteReportDto> {
-    const job = await this.queue.getJob(params.id);
+    // State first, then the job: completion is final, so a job read after a completed state
+    // always carries its return value. The other order can answer completed with a stale result.
+    const state = await this.queue.getJobState(params.id);
+    const job =
+      state === 'unknown' ? undefined : await this.queue.getJob(params.id);
     if (!job) throw new AppException(404, 'NOT_FOUND', 'Report not found');
-    const status = statusOf(await job.getState());
+    const status = statusOf(state);
     return {
       id: params.id,
       status,
