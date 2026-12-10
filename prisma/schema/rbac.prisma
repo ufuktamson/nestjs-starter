@@ -1,0 +1,10 @@
+// Owned by src/modules/rbac. Role names are validated in code (src/modules/rbac/permissions.ts).
+model UserRole {
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      String   @db.VarChar(32)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@id([userId, role])
+  @@map("user_roles")
+}

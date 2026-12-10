@@ -1,0 +1,16 @@
+// Owned by src/modules/users. Other modules use UsersService, never this table.
+model User {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  /// Normalized (trimmed, lowercase); unique.
+  email         String    @unique @db.VarChar(254)
+  displayName   String    @map("display_name") @db.VarChar(60)
+  passwordHash  String    @map("password_hash") @db.VarChar(255)
+  deactivatedAt DateTime? @map("deactivated_at") @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  sessionFamilies AuthSessionFamily[] // @module auth
+  roles           UserRole[] // @module rbac
+
+  @@map("users")
+}

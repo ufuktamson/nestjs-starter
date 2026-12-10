@@ -1,0 +1,32 @@
+// Owned by src/modules/auth. A family is one signed-in device session; every rotation adds a token.
+model AuthSessionFamily {
+  id            String             @id @default(uuid(7)) @db.Uuid
+  userId        String             @map("user_id") @db.Uuid
+  user          User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deviceName    String?            @map("device_name") @db.VarChar(100)
+  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Absolute lifetime: no token of this family is accepted afterwards.
+  expiresAt     DateTime           @map("expires_at") @db.Timestamptz(3)
+  revokedAt     DateTime?          @map("revoked_at") @db.Timestamptz(3)
+  revokedReason String?            @map("revoked_reason") @db.VarChar(32)
+  tokens        AuthRefreshToken[]
+
+  @@index([userId])
+  @@map("auth_session_families")
+}
+
+model AuthRefreshToken {
+  id        String            @id @default(uuid(7)) @db.Uuid
+  familyId  String            @map("family_id") @db.Uuid
+  family    AuthSessionFamily @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  /// SHA-256 of the opaque token, hex encoded. The token itself is never stored.
+  tokenHash String            @unique @map("token_hash") @db.Char(64)
+  createdAt DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Idle deadline, capped by the family's absolute lifetime.
+  expiresAt DateTime          @map("expires_at") @db.Timestamptz(3)
+  /// Set exactly once, by the request that won the rotation.
+  rotatedAt DateTime?         @map("rotated_at") @db.Timestamptz(3)
+
+  @@index([familyId])
+  @@map("auth_refresh_tokens")
+}

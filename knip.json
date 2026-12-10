@@ -1,0 +1,17 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "src/main.ts",
+    "src/instrument.ts",
+    "src/cli/openapi.ts",
+    "prisma/seed/index.ts",
+    "scripts/**/*.mjs"
+  ],
+  "project": [
+    "src/**/*.ts",
+    "prisma/**/*.ts",
+    "scripts/**/*.mjs",
+    "test/**/*.ts"
+  ],
+  "ignoreDependencies": ["pino-pretty"]
+}

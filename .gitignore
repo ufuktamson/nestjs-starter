@@ -1,0 +1,28 @@
+# dependencies
+node_modules/
+
+# build output
+dist/
+*.tsbuildinfo
+
+# generated Prisma client (npm install runs `prisma generate`)
+src/generated/
+
+# test output
+coverage/
+
+# Environment files: only the example is committed
+.env
+.env.*
+!.env.example
+
+# Keys and certificates
+*.key
+*.pem
+*.p12
+
+# logs
+npm-debug.*
+
+# macOS
+.DS_Store
