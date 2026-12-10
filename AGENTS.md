@@ -23,7 +23,11 @@ Primary contract for AI agents and humans in this repository. `CLAUDE.md` import
 | `npm run db:migrate:dev -- --name x` | Creates a migration from a schema change                                                         | PostgreSQL                               |
 | `docker compose up --build`          | Migrations, then the production image                                                            | Docker, `.env`                           |
 
-Starter only (removed by `npm run init`): `npm run init` initializes a project on a clean, committed tree. Lines tagged `@module <name>`, `@module <name>:start`/`:end` blocks and `@setup` blocks are processed by initialization.
+<!-- @setup:start -->
+
+Starter only (removed by `npm run init`): `npm run init` initializes a project on a clean, committed tree. Lines tagged `@module <name>`, `@module <name>:start`/`:end` blocks and `@setup` blocks are processed by initialization. Register optional modules on such lines.
+
+<!-- @setup:end -->
 
 ## Architecture rules
 
@@ -33,7 +37,7 @@ Starter only (removed by `npm run init`): `npm run init` initializes a project o
 - `process.env` is read only in `src/core/config/` and the modules' and integrations' `config.ts` (plus the seed entry and `prisma.config.ts`), validated with class-validator. Production refuses development defaults.
 - Errors cross boundaries as `AppException` with a stable `code`; every HTTP error is Problem Details. Log through Nest's `Logger` (pino underneath); never log request bodies, tokens, passwords or secrets.
 - Every endpoint has an `operationId` (the handler name), a summary and documented responses, including Problem Details codes (`@ApiProblem`). `openapi.json` is committed and checked for drift.
-- Optional modules (recorded in `.starter-kit.json` in generated projects) stay self-contained: code, Prisma schema, seed, packages, environment variables, Compose services, docs and tests. Register them on lines tagged `@module <name>`.
+- Optional modules (recorded in `.starter-kit.json` in generated projects) stay self-contained: code, Prisma schema, seed, packages, environment variables, Compose services, docs and tests.
 
 ## Tests
 

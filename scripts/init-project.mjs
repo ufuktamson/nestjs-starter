@@ -139,6 +139,31 @@ export function setPackageMetadata(pkg, inputs, removedModules, manifest) {
   return next;
 }
 
+/**
+ * Drops Renovate package patterns (exact names or `scope/*` globs) that match only removed
+ * packages, then rules left without patterns. Patterns that also match kept packages stay.
+ */
+export function pruneRenovateRules(config, removedPackages, allPackages) {
+  const removed = new Set(removedPackages);
+  const matches = (pattern, name) =>
+    pattern.endsWith('*')
+      ? name.startsWith(pattern.slice(0, -1))
+      : pattern === name;
+  const obsolete = (pattern) => {
+    if (!/^[@\w][\w./@-]*\*?$/.test(pattern)) return false; // regex or negation: keep
+    const matched = allPackages.filter((name) => matches(pattern, name));
+    return matched.length > 0 && matched.every((name) => removed.has(name));
+  };
+  const next = JSON.parse(JSON.stringify(config));
+  next.packageRules = (next.packageRules ?? []).flatMap((rule) => {
+    if (!Array.isArray(rule.matchPackageNames)) return [rule];
+    const kept = rule.matchPackageNames.filter((pattern) => !obsolete(pattern));
+    if (kept.length === 0) return [];
+    return [{ ...rule, matchPackageNames: kept }];
+  });
+  return next;
+}
+
 /** Keeps `allowScripts` decisions only for packages that are still installed. */
 export function pruneAllowScripts(pkg, lock) {
   if (!pkg.allowScripts) return pkg;
@@ -499,6 +524,21 @@ function stepStage(root, inputs, plan, manifest) {
   );
   for (const script of manifest.setupOnly.scripts) delete pkg.scripts[script];
   writeJson(pkgFile, pkg);
+  const renovateFile = path.join(project, 'renovate.json');
+  if (existsSync(renovateFile)) {
+    const starterPkg = readJson(path.join(root, 'package.json'));
+    writeJson(
+      renovateFile,
+      pruneRenovateRules(
+        readJson(renovateFile),
+        plan.removed.flatMap((name) => manifest.modules[name].packages ?? []),
+        Object.keys({
+          ...starterPkg.dependencies,
+          ...starterPkg.devDependencies,
+        }),
+      ),
+    );
+  }
   const licenseFile = path.join(project, 'LICENSE');
   writeFileSync(
     licenseFile,
@@ -601,9 +641,9 @@ export function verifyStagedIdentity(project, inputs, manifest) {
       ? 'undefined'
       : `'${inputs.problemTypeBaseUrl}'`;
   if (
-    !identity.includes(
-      `PROBLEM_TYPE_BASE_URL: string | undefined = ${expectedBase};`,
-    )
+    !identity
+      .replace(/\s+/g, ' ')
+      .includes(`PROBLEM_TYPE_BASE_URL: string | undefined = ${expectedBase};`)
   ) {
     problems.push(`${manifest.identity.file}: PROBLEM_TYPE_BASE_URL`);
   }

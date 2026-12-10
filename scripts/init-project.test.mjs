@@ -18,11 +18,13 @@ import {
   deriveProfile,
   findResidue,
   pruneAllowScripts,
+  pruneRenovateRules,
   removeSetupBlocks,
   setApiIdentity,
   setCopyright,
   setPackageMetadata,
   setReadmeTitle,
+  verifyStagedIdentity,
 } from './init-project.mjs';
 
 const manifest = JSON.parse(readFileSync('starter.modules.json', 'utf8'));
@@ -260,6 +262,78 @@ describe('findResidue', () => {
       ]);
     } finally {
       rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('pruneRenovateRules', () => {
+  const renovate = JSON.parse(readFileSync('renovate.json', 'utf8'));
+  const all = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies });
+  const packagesOf = (names) =>
+    names.flatMap((name) => manifest.modules[name].packages);
+  const groups = (config) => config.packageRules.map((rule) => rule.groupName);
+
+  it('drops groups whose packages all belong to removed modules', () => {
+    const pruned = pruneRenovateRules(
+      renovate,
+      packagesOf(Object.keys(manifest.modules)),
+      all,
+    );
+    assert.ok(groups(renovate).includes('OpenTelemetry'));
+    assert.ok(!groups(pruned).includes('OpenTelemetry'));
+    const json = JSON.stringify(pruned);
+    assert.ok(!json.includes('@opentelemetry'));
+    assert.ok(!json.includes('import-in-the-middle'));
+  });
+
+  it('keeps patterns that still match kept packages', () => {
+    const pruned = pruneRenovateRules(
+      renovate,
+      packagesOf(Object.keys(manifest.modules)),
+      all,
+    );
+    for (const group of ['NestJS', 'Prisma', 'Vitest', 'SWC'])
+      assert.ok(groups(pruned).includes(group), group);
+    assert.deepEqual(pruneRenovateRules(renovate, [], all), renovate);
+  });
+});
+
+describe('verifyStagedIdentity', () => {
+  it('accepts a problem type base URL that Prettier wrapped', () => {
+    const project = mkdtempSync(path.join(tmpdir(), 'identity-'));
+    try {
+      const inputs = {
+        packageName: 'acme-inventory',
+        displayName: 'Acme Inventory API',
+        databaseName: 'acme_inventory',
+        problemTypeBaseUrl: 'https://errors.acme.example/problems',
+      };
+      writeFileSync(
+        path.join(project, 'package.json'),
+        JSON.stringify({ name: inputs.packageName }),
+      );
+      writeFileSync(
+        path.join(project, 'openapi.json'),
+        JSON.stringify({ info: { title: inputs.displayName } }),
+      );
+      writeFileSync(
+        path.join(project, 'compose.yaml'),
+        `name: acme-inventory\nPOSTGRES_DB: \${POSTGRES_DB:-acme_inventory}\n`,
+      );
+      const identityFile = path.join(project, manifest.identity.file);
+      mkdirSync(path.dirname(identityFile), { recursive: true });
+      writeFileSync(
+        identityFile,
+        "export const PROBLEM_TYPE_BASE_URL: string | undefined =\n  'https://errors.acme.example/problems';\n",
+      );
+      assert.deepEqual(verifyStagedIdentity(project, inputs, manifest), []);
+      writeFileSync(
+        identityFile,
+        'export const PROBLEM_TYPE_BASE_URL: string | undefined = undefined;\n',
+      );
+      assert.equal(verifyStagedIdentity(project, inputs, manifest).length, 1);
+    } finally {
+      rmSync(project, { recursive: true, force: true });
     }
   });
 });

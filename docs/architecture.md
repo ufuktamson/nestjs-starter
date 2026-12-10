@@ -14,7 +14,13 @@ src/core/                        config, database, logging, http, security, heal
 ```
 
 - Core never imports a module or an integration. Modules never import integrations. Others import a module or integration only through its `index.ts`. `scripts/lint-boundaries.mjs` enforces this as the ESLint rule `project/module-boundaries`.
-- The composition root is the only place that knows which optional modules exist. Their registrations are tagged `@module <name>` so that `npm run init` can remove a module completely.
+- The composition root is the only place that knows which optional modules exist; removing a module means removing its registration there and its own files.
+
+<!-- @setup:start -->
+
+- In the starter, those registrations are tagged `@module <name>` so that `npm run init` can remove a module completely.
+
+<!-- @setup:end -->
 
 ### Extension points in core
 
