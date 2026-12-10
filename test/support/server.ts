@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto'; // @module auth
 import { existsSync } from 'node:fs';
 import { createServer } from 'node:net';
 

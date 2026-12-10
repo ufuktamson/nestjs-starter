@@ -28,10 +28,16 @@ export default async function setup(project: TestProject): Promise<void> {
     env: { ...process.env, DATABASE_URL: env.DATABASE_URL },
     stdio: ['ignore', 'ignore', 'inherit'],
   });
-  // @module redis:start
-  const redis = new Redis(env.REDIS_URL ?? '', { lazyConnect: true });
+  const resets: Promise<void>[] = [];
+  resets.push(flushRedis(env.REDIS_URL ?? '')); // @module redis
+  await Promise.all(resets);
+}
+
+// @module redis:start
+async function flushRedis(url: string): Promise<void> {
+  const redis = new Redis(url, { lazyConnect: true });
   await redis.connect();
   await redis.flushdb();
   await redis.quit();
-  // @module redis:end
 }
+// @module redis:end
