@@ -11,6 +11,7 @@
     "databaseName": "nestjs_starter",
     "file": "src/core/openapi/api-info.ts",
     "packageNameFiles": [
+      ".env.example",
       "compose.yaml",
       "src/modules/auth/config.ts",
       "src/modules/auth/config.spec.ts",

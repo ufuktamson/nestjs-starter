@@ -199,6 +199,37 @@ describe('starter.modules.json', () => {
     }
   });
 
+  it('lists every file that names the starter package in packageNameFiles', () => {
+    // Provenance lines ("Based on Tamson Starter Kits' nestjs-starter") keep the starter's name.
+    const provenance = new Set(['AGENTS.md', 'docs/architecture.md']);
+    const handled = new Set([
+      ...manifest.identity.packageNameFiles,
+      ...manifest.setupOnly.paths,
+      ...(manifest.templateOnly ?? []),
+      'package.json',
+      'package-lock.json',
+    ]);
+    const skipped = /^(node_modules|dist|coverage|src\/generated|\.git)(\/|$)/;
+    // Local .env files hold secrets and are never read.
+    const isLocalEnv = (file) =>
+      path.basename(file).startsWith('.env') &&
+      path.basename(file) !== '.env.example';
+    const missing = readdirSync('.', { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) =>
+        path.relative('.', path.join(entry.parentPath, entry.name)),
+      )
+      .filter(
+        (file) =>
+          !skipped.test(file) &&
+          !isLocalEnv(file) &&
+          !handled.has(file) &&
+          !provenance.has(file) &&
+          readFileSync(file, 'utf8').includes(manifest.identity.packageName),
+      );
+    assert.deepEqual(missing, []);
+  });
+
   it('tags only self-contained lines; multi-line statements use :start/:end blocks', () => {
     const skipped = /^(node_modules|dist|coverage|src\/generated)(\/|$)/;
     const files = readdirSync('.', { recursive: true })
