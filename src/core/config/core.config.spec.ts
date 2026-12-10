@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { PROBLEM_TYPE_BASE_URL } from '../openapi/api-info.js';
 import { loadCoreConfig } from './core.config.js';
 import { ConfigValidationError, isBase64UrlSecret } from './parse-env.js';
 
@@ -28,7 +29,7 @@ describe('loadCoreConfig', () => {
       trustProxy: false,
       bodyLimit: '100kb',
       swaggerEnabled: true,
-      problemTypeBaseUrl: undefined,
+      problemTypeBaseUrl: PROBLEM_TYPE_BASE_URL,
       throttleLimit: 100,
       throttleTtlSeconds: 60,
     });

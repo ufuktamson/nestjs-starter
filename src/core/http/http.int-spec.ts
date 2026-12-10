@@ -2,7 +2,11 @@ import { Controller, Get, Module, Post } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { createTestApp, httpClient } from '../../../test/support/app.js';
+import {
+  createTestApp,
+  defaultProblemType,
+  httpClient,
+} from '../../../test/support/app.js';
 import { CoreModule } from '../core.module.js';
 import { Public } from './principal.js';
 
@@ -90,7 +94,7 @@ describe('core HTTP pipeline', () => {
       'application/problem+json',
     );
     expect(missing.body).toEqual({
-      type: 'about:blank',
+      type: defaultProblemType('NOT_FOUND'),
       title: 'Not found',
       status: 404,
       instance: '/v1/nowhere',

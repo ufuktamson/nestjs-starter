@@ -8,10 +8,21 @@ import supertest from 'supertest';
 import { AppModule } from '../../src/app.module.js';
 import { PrismaService } from '../../src/core/database/prisma.service.js';
 import { configureApp } from '../../src/core/http/configure-app.js';
+import { PROBLEM_TYPE_BASE_URL } from '../../src/core/openapi/api-info.js';
 import { Clock } from '../../src/core/time/clock.js';
 import { createApiDocument } from '../../src/openapi.js';
 
 /** A clock that tests move explicitly, for expiry and grace-window boundaries. */
+/**
+ * The Problem Details `type` the app answers with by default: `about:blank`, or the project's base
+ * URL (written by `npm run init`) followed by the kebab-case code.
+ */
+export function defaultProblemType(code: string): string {
+  return PROBLEM_TYPE_BASE_URL === undefined
+    ? 'about:blank'
+    : `${PROBLEM_TYPE_BASE_URL}/${code.toLowerCase().replaceAll('_', '-')}`;
+}
+
 export class ManualClock extends Clock {
   private current = new Date();
 

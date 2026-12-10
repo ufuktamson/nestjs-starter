@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import {
   createTestApp,
+  defaultProblemType,
   httpClient,
   ManualClock,
   resetDatabase,
@@ -172,7 +173,7 @@ describe('reference auth API over HTTP', () => {
         'application/problem+json',
       );
       expect(loser.body).toMatchObject({
-        type: 'about:blank',
+        type: defaultProblemType('REFRESH_TOKEN_SUPERSEDED'),
         title: 'Refresh token superseded',
         status: 401,
         code: 'REFRESH_TOKEN_SUPERSEDED',
