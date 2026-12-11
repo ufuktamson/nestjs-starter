@@ -43,6 +43,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run validate
+      # @setup:start
+      - name: Every valid module selection (lint, typecheck, Knip, Prisma schema, residue)
+        run: npm run check:modules
+      # @setup:end
       - run: npm audit --omit=dev --audit-level=high
       - run: npm audit signatures
 

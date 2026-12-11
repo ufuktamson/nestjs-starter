@@ -42,7 +42,7 @@ Example `init.json` for the minimal profile (`.github/ci/init-minimal.json` is t
 
 1. Inputs, Node.js and tools are checked; the plan is printed.
 2. The tree must be committed and clean (untracked files included) and not initialized before.
-3. A copy of `HEAD` is staged in the temporary directory. Unselected modules lose their directories, Prisma schema files, seeds, tests, docs, packages, environment variables, Compose services and every line or block tagged `@module <name>`. Setup-only files (this document, the init script and its tests, `starter.modules.json`, `.github/ci/`), the `init` script and `@setup` blocks are removed from the copy too, so it is exactly the project you get.
+3. A copy of `HEAD` is staged in the temporary directory. Unselected modules lose their directories, Prisma schema files, seeds, tests, docs, packages, environment variables, Compose services and every line or block tagged `@module <name>`. Setup-only files (this document, the init script and its tests, the module matrix check, `starter.modules.json`, `.github/ci/`), the `init` and `check:modules` scripts and `@setup` blocks are removed from the copy too, so it is exactly the project you get.
 4. `npm install` reconciles the lockfile (and `allowScripts`); `npm ci` proves it.
 5. When a module with Prisma models was removed, the migration history is replaced by one baseline migration generated from the remaining schema (`prisma migrate diff --from-empty`). `openapi.json` is regenerated.
 6. `npm run validate` runs on the staged copy, followed by identity and residue checks (removed modules' names, packages, OpenAPI tags and leftover markers).
@@ -50,3 +50,11 @@ Example `init.json` for the minimal profile (`.github/ci/init-minimal.json` is t
 8. Leftover setup-only files are removed from the working tree, then Prettier, lint and typecheck run once more.
 
 Nothing is committed, and no database is touched: after initialization, run `docker compose up -d`, `npm run db:migrate`, `npm run test:coverage` and `npm run test:e2e`, then commit.
+
+## Module selections
+
+Any selection that keeps each module's dependencies is supported: 24 of the 64 subsets. Initialization rejects the others in step 1 and names the fix, for example `Module "auth" requires "users": keep "users" too, or remove "auth"`; unknown and repeated names are rejected too.
+
+`npm run check:modules` (starter only) checks all 24 without installing anything: each selection is staged exactly as step 3 stages it, linked to this checkout's `node_modules`, and run through Prisma client generation, Prettier, lint, typecheck, Knip, `prisma validate` and the residue check. Steps 4 and 5 (install, baseline migration, `openapi.json`), tests and the build are left to the full initializer, which CI runs for the full and minimal profiles. CI runs the matrix after `npm run validate`; `-- --only users,auth` checks one selection and `-- --jobs 4` sets the parallelism (default 3).
+
+A module's `index.ts` is its public API. An export that only another optional module imports carries that module's tag (`// @module auth`), so Knip keeps reporting unused exports in every selection; a symbol only re-exported for such a module is exported with a tagged `export { name };` line.

@@ -99,7 +99,7 @@ The module implements reference auth API 2.0 of the Tamson Starter Kits. `contra
 <!-- @module redis:end -->
 <!-- @module telemetry:start -->
 
-- **Traces:** with `OTEL_EXPORTER_OTLP_ENDPOINT` set, `src/instrument.ts` (preloaded with `--import`) starts the OpenTelemetry Node SDK with HTTP, Express, `pg`, ioredis and Prisma instrumentation and an OTLP/HTTP exporter. Without an endpoint nothing is loaded.
+- **Traces:** with `OTEL_EXPORTER_OTLP_ENDPOINT` set, `src/instrument.ts` (preloaded with `--import`) starts the OpenTelemetry Node SDK with HTTP, Express, `pg` and Prisma instrumentation (the full list is in [the telemetry module](modules/telemetry.md)) and an OTLP/HTTP exporter. Without an endpoint nothing is loaded.
 
 <!-- @module telemetry:end -->
 

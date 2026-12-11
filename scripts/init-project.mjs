@@ -212,6 +212,42 @@ export function setReadmeTitle(readme, title, description) {
   );
 }
 
+/**
+ * Problems with a selection of optional modules to keep: unknown or repeated names, and kept
+ * modules whose dependencies are not kept (`dependsOn` in starter.modules.json).
+ */
+export function moduleSelectionProblems(manifest, kept) {
+  const known = Object.keys(manifest.modules);
+  const problems = [];
+  for (const [index, name] of kept.entries()) {
+    if (kept.indexOf(name) !== index)
+      problems.push(`Module "${name}" is listed twice`);
+    else if (!manifest.modules[name]) {
+      problems.push(`Unknown module "${name}" (modules: ${known.join(', ')})`);
+    }
+    for (const dependency of manifest.modules[name]?.dependsOn ?? []) {
+      if (!kept.includes(dependency) && kept.indexOf(name) === index) {
+        problems.push(
+          `Module "${name}" requires "${dependency}": keep "${dependency}" too, or remove "${name}"`,
+        );
+      }
+    }
+  }
+  return problems;
+}
+
+/** Every valid selection of optional modules, in manifest order (used by the module matrix). */
+export function validModuleSelections(manifest) {
+  const names = Object.keys(manifest.modules);
+  const selections = [];
+  for (let mask = 0; mask < 2 ** names.length; mask += 1) {
+    const kept = names.filter((_, bit) => mask & (2 ** bit));
+    if (moduleSelectionProblems(manifest, kept).length === 0)
+      selections.push(kept);
+  }
+  return selections;
+}
+
 export function deriveProfile(manifest, keptModules) {
   const all = Object.keys(manifest.modules);
   if (keptModules.length === all.length) return 'full';
@@ -406,13 +442,7 @@ function stepValidate(inputs, manifest) {
   const result = validateInputs(inputs);
   problems.push(...result.problems);
   const kept = Array.isArray(inputs.modules) ? inputs.modules : [];
-  for (const name of kept) {
-    if (!manifest.modules[name]) problems.push(`Unknown module "${name}"`);
-    for (const dependency of manifest.modules[name]?.dependsOn ?? []) {
-      if (!kept.includes(dependency))
-        problems.push(`Module "${name}" requires "${dependency}"`);
-    }
-  }
+  problems.push(...moduleSelectionProblems(manifest, kept));
   if (problems.length > 0)
     throw new StepError(1, `Invalid input:\n  - ${problems.join('\n  - ')}`);
   for (const warning of result.warnings) log(`Warning: ${warning}`);
@@ -464,6 +494,22 @@ export function verifyWorkspaceSafety(root, expectedHead) {
 
 function stepStage(root, head, inputs, plan, manifest) {
   step(3, 'Stage the verified commit and remove unselected modules');
+  return stageProject(root, head, inputs, plan, manifest);
+}
+
+/**
+ * Step 3 without its heading: a staging copy of `head` with the plan's modules removed and the
+ * identity applied. Also used by the module matrix check (scripts/check-module-matrix.mjs).
+ */
+export function stageProject(
+  root,
+  head,
+  inputs,
+  plan,
+  manifest,
+  { quiet = false } = {},
+) {
+  const note = quiet ? () => {} : log;
   const staging = mkdtempSync(path.join(tmpdir(), 'tamson-init-'));
   const project = path.join(staging, 'project');
   mkdirSync(project);
@@ -471,7 +517,7 @@ function stepStage(root, head, inputs, plan, manifest) {
   run('git', ['archive', '--format=tar', '-o', archive, head], { cwd: root });
   run('tar', ['-xf', archive, '-C', project]);
   rmSync(archive);
-  log(`Staging: ${project}`);
+  note(`Staging: ${project}`);
 
   for (const file of manifest.templateOnly ?? [])
     rmSync(path.join(project, file), { recursive: true, force: true });
@@ -479,7 +525,7 @@ function stepStage(root, head, inputs, plan, manifest) {
     for (const file of manifest.modules[name].paths) {
       rmSync(path.join(project, file), { recursive: true, force: true });
     }
-    log(`Removed module "${name}"`);
+    note(`Removed module "${name}"`);
   }
   // The staged copy is the final project: setup-only files, scripts and @setup blocks go now, so
   // step 6 validates exactly what step 7 applies.

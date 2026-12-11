@@ -25,7 +25,8 @@ export function startTelemetry(
     }),
     instrumentations: [
       getNodeAutoInstrumentations({
-        // File system and DNS spans are noise for an API; HTTP, Express, pg, ioredis and pino stay on.
+        // File system and DNS spans are noise for an API; HTTP, Express, pg and pino stay on.
+        // ioredis commands are traced too. // @module redis
         '@opentelemetry/instrumentation-fs': { enabled: false },
         '@opentelemetry/instrumentation-dns': { enabled: false },
         '@opentelemetry/instrumentation-net': { enabled: false },

@@ -26,11 +26,12 @@
     "paths": [
       "scripts/init-project.mjs",
       "scripts/init-project.test.mjs",
+      "scripts/check-module-matrix.mjs",
       "scripts/lib",
       "starter.modules.json",
       ".github/ci"
     ],
-    "scripts": ["init"]
+    "scripts": ["init", "check:modules"]
   },
   "modules": {
     "users": {

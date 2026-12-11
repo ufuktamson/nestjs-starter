@@ -10,8 +10,9 @@ import {
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
 /** Emails are compared case-insensitively: stored and looked up in normalized form. */
-export const normalizeEmail = ({ value }: { value: unknown }) =>
+const normalizeEmail = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim().toLowerCase() : value;
+export { normalizeEmail }; // @module auth
 
 export class RegisterUserDto {
   @ApiProperty({ format: 'email', maxLength: 254 })

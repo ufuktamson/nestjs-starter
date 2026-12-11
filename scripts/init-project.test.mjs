@@ -18,6 +18,7 @@ import {
   baselineMigrationName,
   deriveProfile,
   findResidue,
+  moduleSelectionProblems,
   pruneAllowScripts,
   pruneRenovateRules,
   removeSetupBlocks,
@@ -25,6 +26,7 @@ import {
   setCopyright,
   setPackageMetadata,
   setReadmeTitle,
+  validModuleSelections,
   verifyStagedIdentity,
   verifyWorkspaceSafety,
 } from './init-project.mjs';
@@ -160,6 +162,60 @@ describe('identity and metadata', () => {
       baselineMigrationName(new Date('2026-12-11T09:30:05Z')),
       '20261211093005_init',
     );
+  });
+});
+
+describe('module selections', () => {
+  it('accepts selections that keep every dependency', () => {
+    for (const kept of [
+      [],
+      ['users'],
+      ['users', 'auth', 'rbac'],
+      ['redis', 'queue'],
+      ['telemetry'],
+      Object.keys(manifest.modules),
+    ]) {
+      assert.deepEqual(
+        moduleSelectionProblems(manifest, kept),
+        [],
+        kept.join(),
+      );
+    }
+  });
+
+  it('rejects missing dependencies, unknown and repeated names with a way out', () => {
+    assert.deepEqual(moduleSelectionProblems(manifest, ['auth']), [
+      'Module "auth" requires "users": keep "users" too, or remove "auth"',
+    ]);
+    assert.deepEqual(moduleSelectionProblems(manifest, ['users', 'rbac']), [
+      'Module "rbac" requires "auth": keep "auth" too, or remove "rbac"',
+    ]);
+    assert.deepEqual(moduleSelectionProblems(manifest, ['queue']), [
+      'Module "queue" requires "redis": keep "redis" too, or remove "queue"',
+    ]);
+    assert.deepEqual(moduleSelectionProblems(manifest, ['redis', 'cache']), [
+      `Unknown module "cache" (modules: ${Object.keys(manifest.modules).join(', ')})`,
+    ]);
+    assert.deepEqual(moduleSelectionProblems(manifest, ['users', 'users']), [
+      'Module "users" is listed twice',
+    ]);
+  });
+
+  it('enumerates exactly the selections that satisfy dependsOn', () => {
+    const selections = validModuleSelections(manifest);
+    const names = Object.keys(manifest.modules);
+    // users → auth → rbac is a chain (4 choices), redis → queue another (3), telemetry is free (2).
+    assert.equal(selections.length, 4 * 3 * 2);
+    assert.equal(new Set(selections.map((kept) => kept.join())).size, 24);
+    for (const kept of selections) {
+      assert.deepEqual(moduleSelectionProblems(manifest, kept), []);
+      assert.deepEqual(
+        kept,
+        names.filter((name) => kept.includes(name)),
+      );
+    }
+    assert.deepEqual(selections[0], []);
+    assert.deepEqual(selections.at(-1), names);
   });
 });
 
