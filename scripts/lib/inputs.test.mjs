@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import {
+  deriveInputs,
+  toDatabaseName,
+  toPackageName,
   validateDatabaseName,
   validateDisplayName,
   validateInputs,
@@ -99,5 +102,41 @@ describe('init inputs', () => {
       modules: 'all',
     });
     assert.equal(problems.length, 3);
+  });
+});
+
+describe('derived defaults', () => {
+  it('derives valid names from any project name, Turkish letters included', () => {
+    for (const [name, pkg, db] of [
+      ['Açık Envanter API', 'acik-envanter-api', 'acik_envanter_api'],
+      ['Şirket İçi Ödeme', 'sirket-ici-odeme', 'sirket_ici_odeme'],
+      ['123 Test', '123-test', 'db_123_test_db'],
+    ]) {
+      assert.equal(toPackageName(name), pkg);
+      assert.equal(toDatabaseName(pkg), db);
+      assert.deepEqual(validatePackageName(pkg), []);
+      assert.deepEqual(validateDatabaseName(db), []);
+    }
+    assert.equal(toPackageName('!!!'), '');
+  });
+
+  it('fills only what a config file leaves out', () => {
+    assert.deepEqual(deriveInputs({ displayName: 'Acme API' }), {
+      displayName: 'Acme API',
+      packageName: 'acme-api',
+      databaseName: 'acme_api',
+      problemTypeBaseUrl: null,
+    });
+    const explicit = {
+      displayName: 'Acme API',
+      packageName: 'acme-backend',
+      databaseName: 'acme',
+      problemTypeBaseUrl: 'https://errors.acme.dev',
+    };
+    assert.deepEqual(deriveInputs(explicit), explicit);
+    assert.equal(
+      deriveInputs({ packageName: 'acme-api' }).databaseName,
+      'acme_api',
+    );
   });
 });

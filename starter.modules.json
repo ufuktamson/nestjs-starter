@@ -35,7 +35,9 @@
   },
   "modules": {
     "users": {
-      "description": "Accounts: registration (can be disabled), current user, argon2id password hashing.",
+      "title": "User accounts",
+      "recommended": true,
+      "description": "People can sign up and view their profile; passwords are hashed with argon2id.",
       "dependsOn": [],
       "paths": [
         "src/modules/users",
@@ -56,7 +58,9 @@
       ]
     },
     "auth": {
-      "description": "Reference auth API: sessions, refresh-token rotation with families, access-token guard.",
+      "title": "Sign-in",
+      "recommended": true,
+      "description": "Email and password sign-in with short-lived access tokens and rotating refresh tokens. Needs User accounts.",
       "dependsOn": ["users"],
       "paths": [
         "src/modules/auth",
@@ -89,7 +93,9 @@
       ]
     },
     "rbac": {
-      "description": "Roles and permissions with admin endpoints to list users, assign roles and deactivate accounts.",
+      "title": "Roles and admin",
+      "recommended": true,
+      "description": "Admin and user roles, with admin endpoints to list users, assign roles and deactivate accounts. Needs Sign-in.",
       "dependsOn": ["auth"],
       "paths": [
         "src/modules/rbac",
@@ -103,7 +109,9 @@
       "residue": ["modules/rbac", "RbacModule", "user_roles", "UserRole"]
     },
     "redis": {
-      "description": "Shared Redis client, readiness check, and Redis-backed cache and rate-limit stores.",
+      "title": "Redis cache",
+      "recommended": false,
+      "description": "Redis (in Docker) for caching and rate limits shared between API instances.",
       "dependsOn": [],
       "paths": ["src/integrations/redis", "docs/modules/redis.md"],
       "packages": ["ioredis"],
@@ -118,7 +126,9 @@
       ]
     },
     "queue": {
-      "description": "BullMQ queue and worker with an example note-report job (202 plus status polling).",
+      "title": "Background jobs",
+      "recommended": false,
+      "description": "BullMQ queue and worker for slow work, with an example report job. Needs Redis cache.",
       "dependsOn": ["redis"],
       "paths": ["src/integrations/queue", "docs/modules/queue.md"],
       "packages": ["@nestjs/bullmq", "bullmq"],
@@ -127,7 +137,9 @@
       "residue": ["integrations/queue", "bullmq", "QueueModule", "note-reports"]
     },
     "telemetry": {
-      "description": "OpenTelemetry traces over OTLP/HTTP, preloaded with --import; inert without an endpoint.",
+      "title": "Tracing",
+      "recommended": true,
+      "description": "OpenTelemetry traces for finding slow requests; off until you set an endpoint, so it costs nothing.",
       "dependsOn": [],
       "paths": [
         "src/integrations/telemetry",

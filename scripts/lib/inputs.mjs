@@ -111,3 +111,70 @@ export function validateInputs(inputs) {
   }
   return { problems, warnings };
 }
+
+// --- Derived defaults (the interactive suggestions and the defaults of --config files) ---------
+
+const FOLD = {
+  ı: 'i',
+  İ: 'I',
+  ß: 'ss',
+  æ: 'ae',
+  Æ: 'AE',
+  ø: 'o',
+  Ø: 'O',
+  đ: 'd',
+  Đ: 'D',
+  ł: 'l',
+  Ł: 'L',
+};
+
+/** Latin letters without accents ("Açık Envanter" becomes "Acik Envanter"), for identifiers. */
+export function asciiFold(value) {
+  return value
+    .replace(/[ıİßæÆøØđĐłŁ]/g, (letter) => FOLD[letter])
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '');
+}
+
+/** "Açık Envanter API" becomes "acik-envanter-api"; empty when nothing usable remains. */
+export function toPackageName(displayName) {
+  return asciiFold(displayName)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 214)
+    .replace(/-+$/, '');
+}
+
+/** "acik-envanter-api" becomes "acik_envanter_api", adjusted to a valid database name. */
+export function toDatabaseName(packageName) {
+  let name = packageName.replaceAll('-', '_');
+  if (!/^[a-z]/.test(name)) name = `db_${name}`;
+  name = name.slice(0, 60).replace(/_+$/, '');
+  return name.endsWith('_test') ? `${name}_db` : name;
+}
+
+/**
+ * Fills inputs that can be derived and were not given: packageName from displayName,
+ * databaseName from packageName, and problemTypeBaseUrl as null (about:blank). Given values
+ * always win, so existing config files keep their meaning.
+ */
+export function deriveInputs(inputs) {
+  const derived = { ...inputs };
+  if (
+    derived.packageName === undefined &&
+    typeof derived.displayName === 'string'
+  ) {
+    const packageName = toPackageName(derived.displayName);
+    if (packageName) derived.packageName = packageName;
+  }
+  if (
+    derived.databaseName === undefined &&
+    typeof derived.packageName === 'string'
+  ) {
+    derived.databaseName = toDatabaseName(derived.packageName);
+  }
+  if (derived.problemTypeBaseUrl === undefined)
+    derived.problemTypeBaseUrl = null;
+  return derived;
+}

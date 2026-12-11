@@ -18,7 +18,8 @@ Primary contract for AI agents and humans in this repository. `CLAUDE.md` import
 | `npm run validate`                   | Format, lint (zero warnings), typecheck, Knip, Prisma schema, OpenAPI drift, unit tests, scripts | Nothing else                             |
 | `npm run test:coverage`              | Unit and integration tests against real PostgreSQL (and Redis), 80% lines and branches           | `docker compose up -d`                   |
 | `npm run test:e2e`                   | Build, Supertest journeys, the built server process                                              | `docker compose up -d`                   |
-| `npm run start:dev`                  | Development server on http://127.0.0.1:3000 (`/docs` for Swagger UI)                             | `.env`, PostgreSQL, `npm run db:migrate` |
+| `npm run setup`                      | Creates `.env` (generated local secrets, free ports) if missing, then checks the setup           | Nothing else                             |
+| `npm run start:dev`                  | Development server on http://127.0.0.1:4000 with the `.env` from setup (`/docs` for Swagger UI)  | `.env`, PostgreSQL, `npm run db:migrate` |
 | `npm run openapi:generate`           | Regenerates `openapi.json`; commit it with every API change                                      | Nothing else                             |
 | `npm run db:migrate:dev -- --name x` | Creates a migration from a schema change                                                         | PostgreSQL                               |
 | `docker compose up --build`          | Migrations, then the production image                                                            | Docker, `.env`                           |

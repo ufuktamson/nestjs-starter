@@ -24,10 +24,20 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 
-import { validateInputs } from './lib/inputs.mjs';
+import {
+  deriveInputs,
+  toDatabaseName,
+  toPackageName,
+  validateDatabaseName,
+  validateDisplayName,
+  validateInputs,
+  validatePackageName,
+  validateProblemTypeBaseUrl,
+} from './lib/inputs.mjs';
+import { createPrompter, PromptCancelled } from './lib/prompt.mjs';
+import { createEnv, LOCAL_API_PORT } from './setup-env.mjs';
 import {
   npmCommand,
   npxCommand,
@@ -248,11 +258,42 @@ export function validModuleSelections(manifest) {
   return selections;
 }
 
-export function deriveProfile(manifest, keptModules) {
+/** Modules each profile keeps; "custom" is any other selection. */
+export function profileModules(manifest, profile) {
   const all = Object.keys(manifest.modules);
-  if (keptModules.length === all.length) return 'full';
-  if (keptModules.length === 0) return 'minimal';
-  return 'custom';
+  if (profile === 'full') return all;
+  if (profile === 'minimal') return [];
+  if (profile === 'recommended')
+    return all.filter((name) => manifest.modules[name].recommended);
+  throw new Error(`Unknown profile "${profile}"`);
+}
+
+export function deriveProfile(manifest, keptModules) {
+  const same = (profile) =>
+    profileModules(manifest, profile).join() === keptModules.join();
+  // Full first: when every module is recommended, the full profile keeps its name.
+  return ['full', 'minimal', 'recommended'].find(same) ?? 'custom';
+}
+
+/**
+ * Selecting a module also selects what it needs; deselecting one also deselects what needs it.
+ * Returns the selection in manifest order.
+ */
+export function toggleModule(manifest, kept, name, on) {
+  const next = new Set(kept);
+  const visit = (current) => {
+    if (on ? next.has(current) : !next.has(current)) return;
+    if (on) next.add(current);
+    else next.delete(current);
+    const related = on
+      ? (manifest.modules[current].dependsOn ?? [])
+      : Object.keys(manifest.modules).filter((other) =>
+          (manifest.modules[other].dependsOn ?? []).includes(current),
+        );
+    for (const other of related) visit(other);
+  };
+  visit(name);
+  return Object.keys(manifest.modules).filter((module) => next.has(module));
 }
 
 /** `20261211093000_init`: Prisma's migration directory format, in UTC. */
@@ -343,63 +384,135 @@ function parseArgs(argv) {
   return args;
 }
 
-async function promptInputs(manifest) {
-  const rl = createInterface({ input: process.stdin, output: process.stdout });
-  const ask = async (question, fallback) => {
-    const answer = (
-      await rl.question(
-        fallback ? `${question} (${fallback}): ` : `${question}: `,
-      )
-    ).trim();
-    return answer === '' ? fallback : answer;
-  };
-  try {
-    const displayName = await ask(
-      'API title shown in the OpenAPI document (e.g. Acme API)',
-    );
-    const packageName = await ask(
-      'npm package name, kebab-case (e.g. acme-api)',
-    );
-    const description = await ask('One-sentence description');
-    const copyrightHolder = await ask('Copyright holder (LICENSE)');
-    const databaseName = await ask(
-      'PostgreSQL database name',
-      packageName?.replaceAll('-', '_'),
-    );
-    const problemTypeBaseUrl = await ask(
-      'Problem Details type base URL, or "none" for about:blank',
-      'none',
-    );
-    const modules = [];
-    for (const [moduleName, module] of Object.entries(manifest.modules)) {
-      const keep = await ask(
-        `Keep optional module "${moduleName}"? ${module.description} [y/n]`,
-        'y',
-      );
-      if (/^y/i.test(keep)) modules.push(moduleName);
-    }
-    return {
-      displayName,
-      packageName,
-      description,
-      copyrightHolder,
-      databaseName,
-      problemTypeBaseUrl:
-        problemTypeBaseUrl === 'none' ? null : problemTypeBaseUrl,
-      modules,
-    };
-  } finally {
-    rl.close();
-  }
+const firstProblem = (problems) => problems[0];
+
+/** Asks for the profile, then (for Custom) each optional module. */
+async function promptModules(prompter, manifest) {
+  const names = Object.keys(manifest.modules);
+  const titles = (list) =>
+    list.map((name) => manifest.modules[name].title).join(', ');
+  const recommended = profileModules(manifest, 'recommended');
+  const others = names.filter((name) => !recommended.includes(name));
+  const profile = await prompter.select('Which features do you want?', [
+    {
+      value: 'recommended',
+      label: 'Recommended',
+      description: `${titles(recommended)}. A good start for most APIs.`,
+    },
+    {
+      value: 'full',
+      label: 'Full',
+      description: `Everything, adding ${titles(others) || 'nothing else'}.`,
+    },
+    {
+      value: 'minimal',
+      label: 'Minimal',
+      description:
+        'No optional features: health checks, errors, logs and OpenAPI only.',
+    },
+    {
+      value: 'custom',
+      label: 'Custom',
+      description: 'Choose each feature yourself.',
+    },
+  ]);
+  if (profile !== 'custom') return profileModules(manifest, profile);
+  return prompter.multiSelect(
+    'Choose the features to keep',
+    names.map((name) => ({
+      value: name,
+      label: manifest.modules[name].title,
+      description: manifest.modules[name].description,
+    })),
+    {
+      initial: recommended,
+      toggle: (kept, name, on) => toggleModule(manifest, kept, name, on),
+      validate: (kept) => moduleSelectionProblems(manifest, kept)[0],
+    },
+  );
 }
 
-async function confirm(question) {
-  const rl = createInterface({ input: process.stdin, output: process.stdout });
-  try {
-    return /^y/i.test((await rl.question(`${question} [y/N]: `)).trim());
-  } finally {
-    rl.close();
+async function promptInputs(manifest, prompter) {
+  prompter.heading('Set up your NestJS API');
+  prompter.note(
+    'A few questions; press Enter to accept a suggestion. Everything can be changed later.',
+  );
+  const displayName = await prompter.text('Project name', {
+    hint: 'Shown as the API title in the API docs (Swagger), e.g. "Acme Inventory API".',
+    validate: (value) => firstProblem(validateDisplayName(value)),
+  });
+  const description = await prompter.text('One-sentence description', {
+    initial: `${displayName}, a REST API built with NestJS.`,
+    hint: 'Used in README.md and package.json.',
+    validate: (value) => (value ? undefined : 'A description is required'),
+  });
+  const copyrightHolder = await prompter.text('Copyright holder', {
+    hint:
+      "Who owns this code: your full name, or your company's legal name. It goes into the MIT " +
+      'LICENSE as "Copyright (c) <year> <holder>". Ask your employer or client if unsure.',
+    validate: (value) =>
+      value ? undefined : 'Enter the owner as it should appear in LICENSE',
+  });
+  const modules = await promptModules(prompter, manifest);
+
+  let { packageName, databaseName, problemTypeBaseUrl } = deriveInputs({
+    displayName,
+  });
+  packageName ??= '';
+  databaseName ??= '';
+  prompter.note(
+    `Technical settings: npm package "${packageName || '(enter one)'}", database ` +
+      `"${databaseName || '(enter one)'}", error type links about:blank.`,
+  );
+  const ready =
+    packageName !== '' && validatePackageName(packageName).length === 0;
+  const review = !ready
+    ? true
+    : await prompter.select('Technical settings', [
+        {
+          value: false,
+          label: 'Use these suggestions',
+          description: 'Recommended.',
+        },
+        { value: true, label: 'Review and change them' },
+      ]);
+  if (review) {
+    packageName = await prompter.text('npm package name', {
+      initial: packageName,
+      hint: 'Lowercase words joined by hyphens; also names the Docker Compose project.',
+      validate: (value) => firstProblem(validatePackageName(value)),
+    });
+    databaseName = await prompter.text('PostgreSQL database name', {
+      initial: toDatabaseName(packageName),
+      hint: 'Lowercase letters, digits and underscores; used by Docker Compose and .env.',
+      validate: (value) => firstProblem(validateDatabaseName(value)),
+    });
+    const base = await prompter.text(
+      'Problem Details type base URL (optional)',
+      {
+        hint:
+          'Error responses carry a "type" link that identifies the error. Leave this empty to use ' +
+          '"about:blank", which is right for most projects. Set a URL such as ' +
+          'https://docs.acme.com/errors only if you will publish a page per error code there.',
+        validate: (value) =>
+          value === ''
+            ? undefined
+            : firstProblem(validateProblemTypeBaseUrl(value)),
+      },
+    );
+    problemTypeBaseUrl = base === '' ? null : base;
+  } else {
+    packageName ||= toPackageName(displayName);
   }
+  return {
+    displayName,
+    packageName,
+    description,
+    copyrightHolder,
+    databaseName,
+    problemTypeBaseUrl,
+    modules,
+  };
 }
 
 // --- Lifecycle -------------------------------------------------------------------------------
@@ -845,6 +958,46 @@ with "git status". To return to HEAD, review and run these commands yourself:
 Then run "npm run init" again.`);
 }
 
+/** Creates the local .env (ignored by Git) unless one exists; failures only cost a hint. */
+async function prepareLocalEnv(root) {
+  const envFile = path.join(root, '.env');
+  if (existsSync(envFile))
+    return { created: false, apiPort: undefined, notes: [] };
+  try {
+    const example = readFileSync(path.join(root, '.env.example'), 'utf8');
+    const result = await createEnv(example);
+    writeFileSync(envFile, result.text, { mode: 0o600 });
+    return { created: true, ...result };
+  } catch (error) {
+    return {
+      created: false,
+      apiPort: undefined,
+      notes: [`.env was not created: ${error.message}`],
+    };
+  }
+}
+
+/** The commands that take a fresh project to a running API, in order. */
+export function nextSteps(kept, env) {
+  const port = env.apiPort ?? LOCAL_API_PORT;
+  const services = kept.includes('redis') ? 'postgres redis' : 'postgres';
+  const lines = [
+    env.created
+      ? `Created .env with generated local secrets (ignored by Git). API port: ${port}.`
+      : '.env was not created: run "npm run setup" in the project.',
+    ...env.notes,
+    '',
+    'Next steps',
+    '  nvm use                               # Node.js version from .nvmrc (or fnm use / volta)',
+    `  docker compose up -d ${services.padEnd(16)} # ${kept.includes('redis') ? 'PostgreSQL and Redis' : 'PostgreSQL'} in Docker`,
+    '  npm run db:migrate                    # create the tables',
+    `  npm run start:dev                     # http://127.0.0.1:${port} (API docs: /docs)`,
+    '',
+    'Commit the changes ("git status" lists them); create-tamson-app commits them for you.',
+  ];
+  return lines.join('\n');
+}
+
 export async function main(
   argv = process.argv.slice(2),
   { cwd = process.cwd() } = {},
@@ -858,34 +1011,49 @@ export async function main(
   }
   const root = run('git', ['rev-parse', '--show-toplevel'], { cwd });
   const manifest = readJson(path.join(root, MANIFEST));
-  const inputs = args.config
-    ? readJson(path.resolve(cwd, args.config))
-    : await promptInputs(manifest);
-  inputs.problemTypeBaseUrl ??= null;
+  const prompter = args.config ? undefined : createPrompter();
+  let inputs;
+  try {
+    inputs = args.config
+      ? deriveInputs(readJson(path.resolve(cwd, args.config)))
+      : await promptInputs(manifest, prompter);
+  } catch (error) {
+    prompter?.close();
+    if (!(error instanceof PromptCancelled)) throw error;
+    log('Cancelled; nothing was changed.');
+    return 1;
+  }
+  const started = Date.now();
 
   let staging;
   let applied = false;
   try {
     const plan = stepValidate(inputs, manifest);
+    const titles = (names) =>
+      names.map((name) => manifest.modules[name].title).join(', ') || 'none';
     console.log(`
 [init] Plan
-  "${inputs.displayName}", npm ${inputs.packageName}, database ${inputs.databaseName}
-  Problem Details type ${inputs.problemTypeBaseUrl === null ? 'about:blank' : `${inputs.problemTypeBaseUrl}/<code>`}
-  profile ${plan.profile}; keep [${plan.kept.join(', ')}]; remove [${plan.removed.join(', ')}]`);
+  Project      ${inputs.displayName} (npm ${inputs.packageName}, database ${inputs.databaseName})
+  Features     ${titles(plan.kept)} (${plan.profile} profile)
+  Left out     ${titles(plan.removed)}
+  Error types  ${inputs.problemTypeBaseUrl === null ? 'about:blank' : `${inputs.problemTypeBaseUrl}/<code>`}
+  Modules      keep [${plan.kept.join(', ')}]; remove [${plan.removed.join(', ')}]`);
     step(2, 'Verify workspace safety');
     const head = verifyWorkspaceSafety(root);
     if (args.dryRun) {
       log('Dry run: steps 1-2 passed; nothing was written.');
       return 0;
     }
-    if (
-      !args.yes &&
-      !args.config &&
-      !(await confirm('Initialize the project with this plan?'))
-    ) {
-      log('Cancelled; nothing was changed.');
-      return 1;
+    if (prompter && !args.yes) {
+      const proceed = await prompter
+        .confirm('Create the project with this plan?')
+        .catch(() => false);
+      if (!proceed) {
+        log('Cancelled; nothing was changed.');
+        return 1;
+      }
     }
+    prompter?.close();
     const starterPkg = readJson(path.join(root, 'package.json'));
     const staged = stepStage(root, head, inputs, plan, manifest);
     staging = staged.staging;
@@ -925,14 +1093,11 @@ export async function main(
     });
     if (leftovers.length > 0)
       log(`Delete these setup-only files by hand: ${leftovers.join(', ')}`);
+    const env = await prepareLocalEnv(root);
+    const seconds = Math.round((Date.now() - started) / 1000);
     console.log(`
-[init] Done: ${inputs.displayName} (${plan.profile} profile). Review with "git status", then commit.
-
-Next steps
-  cp .env.example .env                # local configuration (never committed)
-  docker compose up -d postgres       # local PostgreSQL${plan.kept.includes('redis') ? ' (and Redis: COMPOSE_PROFILES=redis)' : ''}
-  npm run db:migrate && npm run start:dev
-  npm run test:coverage && npm run test:e2e`);
+[init] Done in ${seconds} s: ${inputs.displayName} (${plan.profile} profile).
+${nextSteps(plan.kept, env)}`);
     return 0;
   } catch (error) {
     const number = error instanceof StepError ? error.step : '?';
@@ -946,6 +1111,7 @@ Next steps
       );
     return 1;
   } finally {
+    prompter?.close();
     if (staging && !args.keepStaging)
       rmSync(staging, { recursive: true, force: true });
     else if (staging) log(`Staging kept at ${staging}`);

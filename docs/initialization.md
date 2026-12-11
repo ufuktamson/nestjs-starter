@@ -8,21 +8,25 @@ including untracked files. Intervening edits cause it to stop before applying st
 
 ## Inputs
 
-| Input                | Rule                                                                                             | Written to                                                                                     |
-| -------------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
-| `displayName`        | 1–30 characters, no control characters, quotes or backslashes                                    | OpenAPI title (`src/core/openapi/api-info.ts`), README title                                   |
-| `packageName`        | Lowercase kebab-case npm name                                                                    | `package.json`, Compose project name, JWT issuer and audience defaults, telemetry service name |
-| `description`        | One sentence                                                                                     | `package.json`, README                                                                         |
-| `copyrightHolder`    | Free text                                                                                        | `LICENSE`                                                                                      |
-| `databaseName`       | Unquoted PostgreSQL identifier, not ending in `_test`                                            | Compose `POSTGRES_DB` default, `.env.example`                                                  |
-| `problemTypeBaseUrl` | `null` (`about:blank`) or an http(s) URL without a trailing slash, query or fragment             | `PROBLEM_TYPE_BASE_URL` default in `api-info.ts`                                               |
-| `modules`            | Keys of `starter.modules.json`; `auth` needs `users`, `rbac` needs `auth`, `queue` needs `redis` | Modules to keep                                                                                |
+| Input                | Rule                                                                                              | Written to                                                                                     |
+| -------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `displayName`        | 1–30 characters, no control characters, quotes or backslashes                                     | OpenAPI title (`src/core/openapi/api-info.ts`), README title                                   |
+| `packageName`        | Lowercase kebab-case npm name; derived from `displayName` when omitted                            | `package.json`, Compose project name, JWT issuer and audience defaults, telemetry service name |
+| `description`        | One sentence                                                                                      | `package.json`, README                                                                         |
+| `copyrightHolder`    | Free text                                                                                         | `LICENSE`                                                                                      |
+| `databaseName`       | Unquoted PostgreSQL identifier, not ending in `_test`; derived from `packageName` when omitted    | Compose `POSTGRES_DB` default, `.env.example`                                                  |
+| `problemTypeBaseUrl` | `null` (`about:blank`, the default) or an http(s) URL without a trailing slash, query or fragment | `PROBLEM_TYPE_BASE_URL` default in `api-info.ts`                                               |
+| `modules`            | Keys of `starter.modules.json`; `auth` needs `users`, `rbac` needs `auth`, `queue` needs `redis`  | Modules to keep                                                                                |
 
 ```sh
 npm run init                                              # interactive
 npm run init -- --config init.json                        # non-interactive
 npm run init -- --config init.json --dry-run              # checks and plan only
 ```
+
+The interactive run asks for the project name, a description (suggested), the copyright holder (never suggested: it is a legal statement) and a profile: **Recommended** (the modules marked `recommended` in `starter.modules.json`: accounts, sign-in, roles, tracing), **Full**, **Minimal** or **Custom**. Custom shows each feature with its description; selecting one also selects what it needs, and removing one removes what needs it. The npm package and database names are derived from the project name and can be reviewed under "Technical settings", where Problem Details is explained. Each answer is checked as it is given. On a terminal, menus use the arrow keys; without one (piped answers), each answer is a line and menus take option numbers. In a config file, `packageName`, `databaseName` and `problemTypeBaseUrl` may be omitted and are derived the same way; given values always win.
+
+After a successful run, `.env` is created with generated local secrets and free ports (`npm run setup`, which stays in the project), and the next steps are printed.
 
 Example `init.json` for the minimal profile (`.github/ci/init-minimal.json` is the one CI uses):
 

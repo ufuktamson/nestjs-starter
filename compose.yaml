@@ -12,7 +12,7 @@ services:
     image: postgres:18.7-alpine@sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-app}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run npm run setup to create .env with local secrets}
       POSTGRES_DB: ${POSTGRES_DB:-nestjs_starter}
     ports: ['127.0.0.1:${POSTGRES_PORT:-5432}:5432']
     volumes: [postgres-data:/var/lib/postgresql]
@@ -54,7 +54,7 @@ services:
       SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}
       REDIS_URL: redis://redis:6379/0 # @module redis
       REFRESH_REUSE_GRACE_SECONDS: '${REFRESH_REUSE_GRACE_SECONDS:-10}' # @module auth
-      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Set JWT_ACCESS_SECRET in .env} # @module auth
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Run npm run setup to create .env with local secrets} # @module auth
       REGISTRATION_ENABLED: ${REGISTRATION_ENABLED:-true} # @module users
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-} # @module telemetry
     ports: ['127.0.0.1:${API_PORT:-3000}:3000']

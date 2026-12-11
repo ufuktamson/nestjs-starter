@@ -29,12 +29,17 @@ Module details: [docs/modules/](docs/modules/). Architecture: [docs/architecture
 Requirements: Node.js 26.15 or later 26.x (`.nvmrc`), npm 11, Docker with Compose v2.
 
 ```sh
+nvm install && nvm use        # Node.js from .nvmrc (or fnm use / volta)
 npm ci
-cp .env.example .env          # then set POSTGRES_PASSWORD and the same value in DATABASE_URL
+npm run setup                 # creates .env: generated local secrets, free ports
 docker compose up -d postgres
 npm run db:migrate
-npm run start:dev             # http://127.0.0.1:3000/docs
+npm run start:dev             # http://127.0.0.1:4000/docs (checks .env and the port first)
 ```
+
+`npm run setup` never overwrites `.env`. It generates a random database password and moves the API to port 4000, so it runs beside a Next.js app on 3000. When a port is taken (another PostgreSQL on 5432, for example), it picks the next free one and says so. A project created with `npm run init` or `create-tamson-app` already has its `.env`.
+
+It also generates `JWT_ACCESS_SECRET`, which the API and Docker Compose require. <!-- @module auth -->
 
 <!-- @module redis:start -->
 

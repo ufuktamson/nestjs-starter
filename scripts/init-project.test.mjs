@@ -19,6 +19,8 @@ import {
   deriveProfile,
   findResidue,
   moduleSelectionProblems,
+  nextSteps,
+  profileModules,
   pruneAllowScripts,
   pruneRenovateRules,
   removeSetupBlocks,
@@ -26,6 +28,7 @@ import {
   setCopyright,
   setPackageMetadata,
   setReadmeTitle,
+  toggleModule,
   validModuleSelections,
   verifyStagedIdentity,
   verifyWorkspaceSafety,
@@ -216,6 +219,75 @@ describe('module selections', () => {
     }
     assert.deepEqual(selections[0], []);
     assert.deepEqual(selections.at(-1), names);
+  });
+});
+
+describe('profiles and the feature picker', () => {
+  it('names the recommended profile and keeps full and minimal as before', () => {
+    const recommended = profileModules(manifest, 'recommended');
+    assert.deepEqual(recommended, ['users', 'auth', 'rbac', 'telemetry']);
+    assert.deepEqual(moduleSelectionProblems(manifest, recommended), []);
+    assert.equal(deriveProfile(manifest, recommended), 'recommended');
+    assert.equal(
+      deriveProfile(manifest, Object.keys(manifest.modules)),
+      'full',
+    );
+    assert.equal(deriveProfile(manifest, []), 'minimal');
+    assert.equal(deriveProfile(manifest, ['users', 'auth']), 'custom');
+    for (const module of Object.values(manifest.modules)) {
+      assert.equal(typeof module.title, 'string');
+      assert.equal(typeof module.recommended, 'boolean');
+    }
+  });
+
+  it('selects what a module needs and deselects what needs it', () => {
+    assert.deepEqual(toggleModule(manifest, [], 'rbac', true), [
+      'users',
+      'auth',
+      'rbac',
+    ]);
+    assert.deepEqual(
+      toggleModule(
+        manifest,
+        ['users', 'auth', 'rbac', 'telemetry'],
+        'users',
+        false,
+      ),
+      ['telemetry'],
+    );
+    assert.deepEqual(
+      toggleModule(manifest, ['redis', 'queue'], 'queue', false),
+      ['redis'],
+    );
+    for (const kept of validModuleSelections(manifest)) {
+      for (const name of Object.keys(manifest.modules)) {
+        const next = toggleModule(manifest, kept, name, !kept.includes(name));
+        assert.deepEqual(
+          moduleSelectionProblems(manifest, next),
+          [],
+          `${kept} ${name}`,
+        );
+      }
+    }
+  });
+
+  it('lists the commands from a fresh project to a running API', () => {
+    const steps = nextSteps(['users', 'redis'], {
+      created: true,
+      apiPort: 4000,
+      notes: [],
+    });
+    assert.match(steps, /Created \.env with generated local secrets/);
+    assert.match(steps, /nvm use/);
+    assert.match(steps, /docker compose up -d postgres redis/);
+    assert.match(
+      steps,
+      /npm run db:migrate[\s\S]*npm run start:dev .*127\.0\.0\.1:4000/,
+    );
+    assert.match(
+      nextSteps([], { created: false, notes: [] }),
+      /run "npm run setup"/,
+    );
   });
 });
 
