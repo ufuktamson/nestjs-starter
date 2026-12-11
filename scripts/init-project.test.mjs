@@ -428,3 +428,20 @@ describe('workspace safety before apply', () => {
     }
   });
 });
+
+describe('module public APIs after removal', () => {
+  // Found by create-tamson-app: keeping users and auth without rbac failed Knip in staging,
+  // because users/index.ts still exported a DTO that only rbac imports.
+  it('drops the users exports that only rbac imports when rbac is removed', () => {
+    const root = path.resolve(import.meta.dirname, '..');
+    const index = readFileSync(
+      path.join(root, 'src/modules/users/index.ts'),
+      'utf8',
+    );
+    const kept = ['users', 'auth', 'redis', 'queue', 'telemetry'];
+    const after = applyMarkers(index, { removed: ['rbac'], kept });
+    assert.doesNotMatch(after, /UserSummaryDto/);
+    assert.match(after, /normalizeEmail/);
+    assert.match(after, /UsersService/);
+  });
+});
