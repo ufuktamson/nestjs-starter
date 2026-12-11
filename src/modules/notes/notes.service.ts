@@ -74,16 +74,16 @@ export class NotesService {
   }
 
   async update(id: string, input: UpdateNoteDto): Promise<NoteDto> {
-    const { count } = await this.prisma.note.updateMany({
+    const [note] = await this.prisma.note.updateManyAndReturn({
       where: { id },
       data: {
         ...(input.title === undefined ? {} : { title: input.title }),
         ...(input.body === undefined ? {} : { body: input.body }),
       },
     });
-    if (count === 0) throw notFound();
+    if (!note) throw notFound();
     await this.cache.delete(cacheKey(id));
-    return this.get(id);
+    return toNoteDto(note);
   }
 
   async remove(id: string): Promise<void> {

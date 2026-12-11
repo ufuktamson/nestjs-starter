@@ -6,6 +6,7 @@ import { NotesModule } from '../../modules/notes/index.js';
 import { redisConfig, type RedisConfig } from '../redis/index.js';
 import { NOTE_REPORTS_QUEUE } from './note-reports.js';
 import { NoteReportsController } from './note-reports.controller.js';
+import { ReportQueue } from './report-queue.js';
 import { NoteReportsProcessor } from './note-reports.processor.js';
 
 /**
@@ -22,18 +23,11 @@ import { NoteReportsProcessor } from './note-reports.processor.js';
         prefix: 'queue',
       }),
     }),
-    BullModule.registerQueue({
-      name: NOTE_REPORTS_QUEUE,
-      defaultJobOptions: {
-        attempts: 3,
-        backoff: { type: 'exponential', delay: 1000 },
-        removeOnComplete: { age: 24 * 60 * 60, count: 1000 },
-        removeOnFail: { age: 7 * 24 * 60 * 60 },
-      },
-    }),
+    BullModule.registerQueue({ name: NOTE_REPORTS_QUEUE }),
+    ConfigModule.forFeature(redisConfig),
     NotesModule,
   ],
   controllers: [NoteReportsController],
-  providers: [NoteReportsProcessor],
+  providers: [NoteReportsProcessor, ReportQueue],
 })
 export class QueueModule {}

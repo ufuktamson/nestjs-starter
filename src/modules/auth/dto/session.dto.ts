@@ -35,7 +35,7 @@ export class CreateSessionDto {
 }
 
 export class RefreshTokenDto {
-  @ApiProperty({ minLength: 1 })
+  @ApiProperty({ minLength: 1, maxLength: 512 })
   @IsString()
   @MinLength(1)
   @MaxLength(512)

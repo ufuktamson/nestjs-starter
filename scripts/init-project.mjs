@@ -422,17 +422,23 @@ function stepValidate(inputs, manifest) {
   return { kept, removed, profile: deriveProfile(manifest, kept) };
 }
 
-function stepSafety(root) {
-  step(2, 'Verify workspace safety');
+export function verifyWorkspaceSafety(root, expectedHead) {
+  const stepNumber = expectedHead === undefined ? 2 : 7;
+  let head;
   try {
-    run('git', ['rev-parse', '--verify', 'HEAD'], { cwd: root });
+    head = run('git', ['rev-parse', '--verify', 'HEAD'], { cwd: root });
   } catch {
     throw new StepError(
-      2,
+      stepNumber,
       'This directory has no commit yet. Commit it once, then run init again:\n' +
         '  git init && git add -A && git commit -m "chore: import starter"',
     );
   }
+  if (expectedHead !== undefined && head !== expectedHead)
+    throw new StepError(
+      stepNumber,
+      'HEAD changed during initialization; no staged files were applied.',
+    );
   const status = runRaw(
     'git',
     ['status', '--porcelain=v1', '--untracked-files=all'],
@@ -442,26 +448,27 @@ function stepSafety(root) {
   );
   if (status.trim() !== '') {
     throw new StepError(
-      2,
+      stepNumber,
       'The working tree must be clean, including untracked files, so that nothing can be lost.\n' +
         `Commit, stash or remove these paths, then run init again:\n${status.trimEnd()}`,
     );
   }
   if (existsSync(path.join(root, MARKER_FILE))) {
     throw new StepError(
-      2,
+      stepNumber,
       `${MARKER_FILE} exists: this project was already initialized.`,
     );
   }
+  return head;
 }
 
-function stepStage(root, inputs, plan, manifest) {
-  step(3, 'Stage a copy of HEAD and remove unselected modules');
+function stepStage(root, head, inputs, plan, manifest) {
+  step(3, 'Stage the verified commit and remove unselected modules');
   const staging = mkdtempSync(path.join(tmpdir(), 'tamson-init-'));
   const project = path.join(staging, 'project');
   mkdirSync(project);
   const archive = path.join(staging, 'head.tar');
-  run('git', ['archive', '--format=tar', '-o', archive, 'HEAD'], { cwd: root });
+  run('git', ['archive', '--format=tar', '-o', archive, head], { cwd: root });
   run('tar', ['-xf', archive, '-C', project]);
   rmSync(archive);
   log(`Staging: ${project}`);
@@ -819,7 +826,8 @@ export async function main(
   "${inputs.displayName}", npm ${inputs.packageName}, database ${inputs.databaseName}
   Problem Details type ${inputs.problemTypeBaseUrl === null ? 'about:blank' : `${inputs.problemTypeBaseUrl}/<code>`}
   profile ${plan.profile}; keep [${plan.kept.join(', ')}]; remove [${plan.removed.join(', ')}]`);
-    stepSafety(root);
+    step(2, 'Verify workspace safety');
+    const head = verifyWorkspaceSafety(root);
     if (args.dryRun) {
       log('Dry run: steps 1-2 passed; nothing was written.');
       return 0;
@@ -832,9 +840,8 @@ export async function main(
       log('Cancelled; nothing was changed.');
       return 1;
     }
-    const head = run('git', ['rev-parse', 'HEAD'], { cwd: root });
     const starterPkg = readJson(path.join(root, 'package.json'));
-    const staged = stepStage(root, inputs, plan, manifest);
+    const staged = stepStage(root, head, inputs, plan, manifest);
     staging = staged.staging;
     await stepDependencies(staged.project).catch((error) => {
       throw new StepError(4, 'Dependency reconciliation failed', error.output);
@@ -858,6 +865,7 @@ export async function main(
       profile: plan.profile,
       modules: plan.kept,
     };
+    verifyWorkspaceSafety(root, head);
     applied = true;
     await stepApply(root, staged.project, record);
     applied = false;

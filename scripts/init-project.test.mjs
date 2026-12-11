@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import {
   existsSync,
@@ -25,6 +26,7 @@ import {
   setPackageMetadata,
   setReadmeTitle,
   verifyStagedIdentity,
+  verifyWorkspaceSafety,
 } from './init-project.mjs';
 
 const manifest = JSON.parse(readFileSync('starter.modules.json', 'utf8'));
@@ -370,6 +372,59 @@ describe('verifyStagedIdentity', () => {
       assert.equal(verifyStagedIdentity(project, inputs, manifest).length, 1);
     } finally {
       rmSync(project, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('workspace safety before apply', () => {
+  it('preserves edits and rejects a different clean HEAD', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'tamson-init-safety-'));
+    const git = (...args) =>
+      execFileSync('git', args, {
+        cwd: root,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+    const commit = (message) =>
+      git(
+        '-c',
+        'user.name=Init Test',
+        '-c',
+        'user.email=init@example.invalid',
+        '-c',
+        'commit.gpgsign=false',
+        'commit',
+        '-qm',
+        message,
+      );
+    const file = path.join(root, 'example.txt');
+    try {
+      git('init', '-q');
+      writeFileSync(file, 'original');
+      git('add', 'example.txt');
+      commit('initial');
+      const head = verifyWorkspaceSafety(root);
+      assert.equal(verifyWorkspaceSafety(root, head), head);
+
+      writeFileSync(file, 'intervening edit');
+      assert.throws(
+        () => verifyWorkspaceSafety(root, head),
+        /working tree must be clean/,
+      );
+      assert.equal(readFileSync(file, 'utf8'), 'intervening edit');
+
+      git('add', 'example.txt');
+      commit('do not replace');
+      assert.throws(() => verifyWorkspaceSafety(root, head), /HEAD changed/);
+      assert.equal(readFileSync(file, 'utf8'), 'intervening edit');
+
+      writeFileSync(path.join(root, 'fresh.txt'), 'untracked');
+      assert.throws(
+        () => verifyWorkspaceSafety(root, git('rev-parse', 'HEAD').trim()),
+        /fresh.txt/,
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
     }
   });
 });

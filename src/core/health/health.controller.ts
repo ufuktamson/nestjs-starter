@@ -1,5 +1,6 @@
 import { Controller, Get, VERSION_NEUTRAL } from '@nestjs/common';
 import {
+  ApiExtension,
   ApiOkResponse,
   ApiOperation,
   ApiServiceUnavailableResponse,
@@ -15,11 +16,13 @@ import { SkipThrottle } from '@nestjs/throttler';
 
 import { AppException } from '../http/app-exception.js';
 import { Public } from '../http/principal.js';
+import { THROTTLE_EXEMPT } from '../openapi/openapi.js';
 import { ReadinessRegistry } from './readiness-registry.js';
 
 @ApiTags('health')
 @Public()
 @SkipThrottle()
+@ApiExtension(THROTTLE_EXEMPT, true)
 @Controller({ path: 'health', version: VERSION_NEUTRAL })
 export class HealthController {
   constructor(

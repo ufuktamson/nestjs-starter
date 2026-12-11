@@ -1,7 +1,6 @@
 import { Body, Controller, Get, Post } from '@nestjs/common';
 import {
   ApiCreatedResponse,
-  ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
@@ -31,9 +30,7 @@ export class UsersController {
       'May be disabled per project (invite-only systems). Clients hide registration when it returns 404.',
   })
   @ApiCreatedResponse({ type: CurrentUserDto, description: 'Account created' })
-  @ApiNotFoundResponse({
-    description: 'Registration is disabled on this server',
-  })
+  @ApiProblem(404, 'Registration is disabled on this server', ['NOT_FOUND'])
   @ApiProblem(409, 'Email already registered', ['EMAIL_TAKEN'])
   @ApiProblem(422, 'Invalid request body', ['VALIDATION_ERROR'])
   @ApiProblem(429, 'Rate limited', ['RATE_LIMITED'])

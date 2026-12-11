@@ -2,15 +2,15 @@ import { Logger } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ManualClock } from '../../../test/support/app.js';
-import { CacheStore } from './cache-store.js';
+import { CacheStore, type CacheEntry } from './cache-store.js';
 import { CacheService } from './cache.service.js';
 import { MemoryCacheStore } from './memory-cache.store.js';
 
 class UnavailableStore extends CacheStore {
-  get(): Promise<string | undefined> {
+  read(): Promise<CacheEntry> {
     return Promise.reject(new Error('down'));
   }
-  set(): Promise<void> {
+  fill(): Promise<void> {
     return Promise.reject(new Error('down'));
   }
   delete(): Promise<void> {
@@ -22,22 +22,25 @@ describe('MemoryCacheStore', () => {
   it('expires entries by the clock', async () => {
     const clock = new ManualClock();
     const store = new MemoryCacheStore(clock);
-    await store.set('k', 'v', 10);
+    const { generation } = await store.read('k', 10);
+    await store.fill('k', generation, 'v', 10);
     clock.advance(9);
-    expect(await store.get('k')).toBe('v');
+    expect((await store.read('k', 10)).value).toBe('v');
     clock.advance(1);
-    expect(await store.get('k')).toBeUndefined();
+    expect((await store.read('k', 10)).value).toBeUndefined();
   });
 
   it('evicts the oldest entries beyond 1000 and deletes on request', async () => {
     const store = new MemoryCacheStore(new ManualClock());
     for (let index = 0; index <= 1000; index++) {
-      await store.set(`k${String(index)}`, String(index), 60);
+      const key = `k${String(index)}`;
+      const { generation } = await store.read(key, 60);
+      await store.fill(key, generation, String(index), 60);
     }
-    expect(await store.get('k0')).toBeUndefined();
-    expect(await store.get('k1000')).toBe('1000');
+    expect((await store.read('k0', 60)).value).toBeUndefined();
+    expect((await store.read('k1000', 60)).value).toBe('1000');
     await store.delete('k1000');
-    expect(await store.get('k1000')).toBeUndefined();
+    expect((await store.read('k1000', 60)).value).toBeUndefined();
   });
 });
 
@@ -58,6 +61,19 @@ describe('CacheService', () => {
     ).toBeNull();
   });
 
+  it('cannot refill an invalidated or expired generation', async () => {
+    const clock = new ManualClock();
+    const store = new MemoryCacheStore(clock);
+    const old = await store.read('note', 5);
+    await store.delete('note');
+    const replacement = await store.read('note', 5);
+    await store.fill('note', old.generation, 'stale', 5);
+    expect((await store.read('note', 5)).value).toBeUndefined();
+    clock.advance(5);
+    await store.fill('note', replacement.generation, 'expired', 5);
+    expect((await store.read('note', 5)).value).toBeUndefined();
+  });
+
   it('falls back to the loader while the store is unavailable, and logs it', async () => {
     const warn = vi
       .spyOn(Logger.prototype, 'warn')
@@ -71,6 +87,6 @@ describe('CacheService', () => {
       warn.mock.calls.map(
         ([context]) => (context as { operation: string }).operation,
       ),
-    ).toEqual(['get', 'set', 'delete']);
+    ).toEqual(['read', 'delete']);
   });
 });

@@ -26,13 +26,41 @@ describe('redis shared by two API instances', () => {
 
   it('shares cache entries and invalidations', async () => {
     const key = `test:${String(Date.now())}`;
-    await first.get(RedisCacheStore).set(key, '"one"', 60);
-    expect(await second.get(RedisCacheStore).get(key)).toBe('"one"');
-    expect(await first.get<Redis>(REDIS).ttl(`cache:${key}`)).toBeGreaterThan(
-      55,
+    const { generation } = await first.get(RedisCacheStore).read(key, 60);
+    await first.get(RedisCacheStore).fill(key, generation, '"one"', 60);
+    expect((await second.get(RedisCacheStore).read(key, 60)).value).toBe(
+      '"one"',
     );
+    expect(
+      await first.get<Redis>(REDIS).ttl(`cache:v2:${key}`),
+    ).toBeGreaterThan(55);
     await second.get(RedisCacheStore).delete(key);
-    expect(await first.get(RedisCacheStore).get(key)).toBeUndefined();
+    expect(
+      (await first.get(RedisCacheStore).read(key, 60)).value,
+    ).toBeUndefined();
+  });
+
+  it('does not repopulate a stale miss after another instance invalidates', async () => {
+    const key = 'test:invalidate-in-flight';
+    const started = Promise.withResolvers<undefined>();
+    const finish = Promise.withResolvers<string>();
+    const reader = first.get(CacheService);
+    const writer = second.get(CacheService);
+    const pending = reader.getOrLoad(key, 60, () => {
+      started.resolve(undefined);
+      return finish.promise;
+    });
+    await started.promise;
+    await writer.delete(key);
+    const replacement = await second.get(RedisCacheStore).read(key, 60);
+    finish.resolve('previous');
+    expect(await pending).toBe('previous');
+    expect(await second.get(RedisCacheStore).read(key, 60)).toEqual(
+      replacement,
+    );
+    expect(await reader.getOrLoad(key, 60, () => Promise.resolve('new'))).toBe(
+      'new',
+    );
   });
 
   it('counts atomically: 50 parallel increments yield every count once', async () => {

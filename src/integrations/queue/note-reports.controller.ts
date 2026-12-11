@@ -1,7 +1,14 @@
 import { randomUUID } from 'node:crypto';
 
-import { Controller, Get, HttpCode, Param, Post, Res } from '@nestjs/common';
-import { InjectQueue } from '@nestjs/bullmq';
+import {
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Req,
+  Res,
+} from '@nestjs/common';
 import {
   ApiAcceptedResponse,
   ApiOkResponse,
@@ -10,14 +17,13 @@ import {
   ApiPropertyOptional,
   ApiTags,
 } from '@nestjs/swagger';
-import type { Queue } from 'bullmq';
 import { IsUUID } from 'class-validator';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 
 import { AppException } from '../../core/http/app-exception.js';
 import { ApiProblem } from '../../core/openapi/api-problem.decorator.js';
 import { NoteStatisticsDto } from '../../modules/notes/index.js';
-import { NOTE_REPORTS_QUEUE } from './note-reports.js';
+import { ReportQueue } from './report-queue.js';
 
 const STATUSES = ['queued', 'running', 'completed', 'failed'] as const;
 type ReportStatus = (typeof STATUSES)[number];
@@ -44,7 +50,7 @@ function statusOf(state: string): ReportStatus {
 @ApiTags('queue')
 @Controller('note-reports')
 export class NoteReportsController {
-  constructor(@InjectQueue(NOTE_REPORTS_QUEUE) private readonly queue: Queue) {}
+  constructor(private readonly queue: ReportQueue) {}
 
   @Post()
   @HttpCode(202)
@@ -54,13 +60,24 @@ export class NoteReportsController {
   @ApiAcceptedResponse({
     type: NoteReportDto,
     description: 'Queued; poll `Location` for the result',
+    headers: {
+      Location: {
+        description: 'Relative URL of the queued report',
+        schema: { type: 'string', format: 'uri-reference' },
+      },
+    },
   })
+  @ApiProblem(503, 'Report queue unavailable', [
+    'SERVICE_UNAVAILABLE',
+    'INTERNAL_ERROR',
+  ])
   async createNoteReport(
     @Res({ passthrough: true }) response: Response,
+    @Req() request: Request,
   ): Promise<NoteReportDto> {
     // Opaque IDs: BullMQ's default IDs are sequential integers.
-    const job = await this.queue.add('statistics', {}, { jobId: randomUUID() });
-    const id = String(job.id);
+    const id = randomUUID();
+    await this.queue.enqueue(id, request.principal?.userId);
     response.location(`/v1/note-reports/${id}`);
     return { id, status: 'queued' };
   }
@@ -70,22 +87,22 @@ export class NoteReportsController {
   @ApiOkResponse({ type: NoteReportDto })
   @ApiProblem(404, 'Report not found', ['NOT_FOUND'])
   @ApiProblem(422, 'Invalid report ID', ['VALIDATION_ERROR'])
+  @ApiProblem(503, 'Report queue unavailable', [
+    'SERVICE_UNAVAILABLE',
+    'INTERNAL_ERROR',
+  ])
   async getNoteReport(
     @Param() params: NoteReportIdParams,
+    @Req() request: Request,
   ): Promise<NoteReportDto> {
-    // State first, then the job: completion is final, so a job read after a completed state
-    // always carries its return value. The other order can answer completed with a stale result.
-    const state = await this.queue.getJobState(params.id);
-    const job =
-      state === 'unknown' ? undefined : await this.queue.getJob(params.id);
-    if (!job) throw new AppException(404, 'NOT_FOUND', 'Report not found');
+    const { state, job } = await this.queue.getReport(params.id);
+    if (!job || job.data.requesterId !== request.principal?.userId)
+      throw new AppException(404, 'NOT_FOUND', 'Report not found');
     const status = statusOf(state);
     return {
       id: params.id,
       status,
-      ...(status === 'completed'
-        ? { result: job.returnvalue as NoteStatisticsDto }
-        : {}),
+      ...(status === 'completed' ? { result: job.returnvalue } : {}),
     };
   }
 }

@@ -15,3 +15,13 @@ Implement sessions in the optional `auth` module with `@nestjs/jwt` for access t
 
 - The behavior is tested against real PostgreSQL, including 25 parallel refreshes of one token, and the generated `openapi.json` is checked against the vendored contract on every `validate`.
 - Security-sensitive code is ours to maintain. Revisit if a maintained NestJS package implements the same semantics with database-backed stores; adopting it must not change the contract.
+
+## Phase 3 independent review remediation
+
+The owner closed O3 by retaining the custom session module and the shared API semantics.
+Account state and credential checks now take place inside the existing PostgreSQL transaction.
+A user row lock is acquired before any family or token lock. Family revocation and password
+replacement share one transaction, and deactivation uses the same lock order. Refresh holds
+the user and family locks before its conditional token claim, using the same connection.
+Password hashing and comparison take place before acquiring the lock. The verified hash is
+compared with the active account under the lock before issuing a new family.

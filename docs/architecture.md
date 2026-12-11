@@ -70,13 +70,18 @@ See [SECURITY.md](../SECURITY.md) for the summary.
 
 ### Sessions (`auth`)
 
-The module implements the reference auth API of the Tamson Starter Kits exactly; `contracts/reference-auth-api.json` is the vendored contract and `src/modules/auth/contract.spec.ts` checks the generated `openapi.json` against it.
+The module implements reference auth API 2.0 of the Tamson Starter Kits. `contracts/reference-auth-api.json` is the vendored contract and `src/modules/auth/contract.spec.ts` checks the generated `openapi.json` against it.
 
-- **Access tokens:** HS256 JWTs with only `sub`, `roles`, `iat`, `exp`, `iss`, `aud` and `jti`, at most 15 minutes (`ACCESS_TOKEN_TTL_SECONDS`). Verification pins the algorithm, issuer and audience. The global guard answers `401 ACCESS_TOKEN_INVALID` before any handler runs.
+- **Access tokens:** HS256 JWTs with only `sub`, `roles`, `iat`, `exp`, `iss`, `aud` and `jti`, at most 15 minutes (`ACCESS_TOKEN_TTL_SECONDS`). Verification pins the algorithm, issuer and audience and requires valid issuance and expiry claims. The global guard answers `401 ACCESS_TOKEN_INVALID` before any handler runs.
 - **Refresh tokens:** 32 random bytes (base64url), stored only as a SHA-256 hash, in a token family (one per sign-in) with an absolute lifetime (`REFRESH_TOKEN_TTL_SECONDS`, 30 days) and an idle lifetime per token (`REFRESH_TOKEN_IDLE_SECONDS`, 7 days).
-- **Rotation:** one READ COMMITTED transaction claims the token with a single conditional `UPDATE ... SET rotated_at = now WHERE token_hash = $1 AND rotated_at IS NULL AND expires_at > now`. PostgreSQL row locking makes concurrent claims of the same token wait for the winner's commit and then match nothing, so exactly one request succeeds. The winner stores the successor in the same transaction; a revoked or expired family rolls the claim back.
+- **Rotation:** a READ COMMITTED transaction locks the user, then the family, and conditionally
+  claims the unrotated, unexpired token before storing its successor. Sign-out only locks the
+  family. The fixed order keeps refresh and account changes from taking locks in reverse order.
 - **Losers:** a token rotated less than `REFRESH_REUSE_GRACE_SECONDS` (10) ago answers `401 REFRESH_TOKEN_SUPERSEDED` and changes nothing. Later presentations answer `401 REFRESH_TOKEN_REUSED` and revoke the whole family. Unknown, expired or revoked tokens answer `401 REFRESH_TOKEN_INVALID`.
-- **Revocation:** sign-out revokes the family (idempotent `204`), password change revokes every family of the user, deactivation (`rbac`) revokes every family, and a refresh for a deactivated account revokes that family. Access tokens already issued stay valid until they expire: there is no denylist (accepted trade-off, at most 15 minutes).
+- **Revocation:** password change and deactivation lock the user and commit the account change
+  and all family revocations together. Sign-in checks the verified credential again under
+  the same user lock. Sign-out revokes only its family (idempotent `204`). Already issued
+  access tokens remain valid until expiry, at most 15 minutes.
 - **Lost responses:** if a client loses the winning refresh response, its next attempt gets `SUPERSEDED` or `REUSED` and the user signs in again; this is the accepted safe failure.
 
 <!-- @module auth:end -->

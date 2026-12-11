@@ -56,8 +56,8 @@ const fixedValue = (schema: Schema) =>
   schema.const ?? (schema.enum?.length === 1 ? schema.enum[0] : undefined);
 
 /**
- * Differences that break a client. Value constraints may be stricter on the server (a request
- * the server refuses gets the declared 422), never looser; shapes must match exactly.
+ * Request length constraints must match the reference, with the documented operational bound
+ * on opaque refresh tokens. Response shapes must preserve what clients consume.
  */
 function shapeDifferences(
   where: string,
@@ -102,10 +102,14 @@ function shapeDifferences(
     if (property.items?.type !== other.items?.type)
       problems.push(`${path}: item type`);
     if (mode === 'request') {
-      if ((other.minLength ?? 0) < (property.minLength ?? 0))
-        problems.push(`${path}: minLength looser than the reference`);
-      if ((other.maxLength ?? Infinity) > (property.maxLength ?? Infinity))
-        problems.push(`${path}: maxLength looser than the reference`);
+      if ((other.minLength ?? 0) !== (property.minLength ?? 0))
+        problems.push(`${path}: minLength differs from the reference`);
+      // Refresh tokens are issued by the server (43 characters). Keep the existing defensive cap.
+      const expectedMax = name === 'refreshToken' ? 512 : property.maxLength;
+      if (other.maxLength !== expectedMax)
+        problems.push(
+          `${path}: maxLength differs from the expected constraint`,
+        );
     }
   }
   return problems;
@@ -190,6 +194,22 @@ describe('reference auth API compatibility', () => {
       expect(problems).toEqual([]);
     },
   );
+
+  it('documents disabled registration and the new-password constraint', () => {
+    const disabled = generated.paths['/v1/users']?.post?.responses['404'];
+    expect(
+      disabled?.content?.['application/problem+json']?.examples?.NOT_FOUND
+        ?.value.code,
+    ).toBe('NOT_FOUND');
+    const body =
+      generated.paths['/v1/auth/password']?.post?.requestBody?.content[
+        'application/json'
+      ]?.schema;
+    expect(resolve(generated, body).properties?.newPassword).toMatchObject({
+      minLength: 12,
+      maxLength: 128,
+    });
+  });
 
   it('describes Problem Details and bearer authentication like the reference', () => {
     expect(

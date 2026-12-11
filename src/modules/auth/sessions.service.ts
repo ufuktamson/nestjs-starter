@@ -12,7 +12,7 @@ import { generateRefreshToken, hashRefreshToken } from './refresh-token.js';
 
 type RefreshFailureCode =
   'REFRESH_TOKEN_INVALID' | 'REFRESH_TOKEN_SUPERSEDED' | 'REFRESH_TOKEN_REUSED';
-export type RevocationReason =
+type RevocationReason =
   'sign-out' | 'reuse' | 'password-change' | 'deactivated';
 
 const REFRESH_TITLES: Record<RefreshFailureCode, string> = {
@@ -25,22 +25,14 @@ type RefreshOutcome =
   | {
       kind: 'rotated';
       userId: string;
-      familyId: string;
       refreshToken: string;
       refreshTokenExpiresAt: Date;
     }
   | { kind: 'failed'; code: RefreshFailureCode };
 
-/** Thrown inside a transaction to roll it back and report an outcome. */
-class Rollback extends Error {
-  constructor(readonly outcome: RefreshOutcome) {
-    super('rollback');
-  }
-}
-
 /**
- * READ COMMITTED is sufficient: a concurrent UPDATE of the same row waits for the winner's commit
- * and re-checks `rotatedAt IS NULL`, so it claims nothing. Waits are bounded and short.
+ * Account operations lock the user first. Rotation then locks the family before changing tokens.
+ * Sign-out only updates the family and never takes a user or token lock afterwards.
  */
 const TRANSACTION_OPTIONS = {
   isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
@@ -71,14 +63,15 @@ export class SessionsService {
     password: string,
     deviceName?: string,
   ): Promise<TokenPairDto> {
-    const userId = await this.users.authenticate(email, password);
-    if (userId === null)
+    const verified = await this.users.authenticate(email, password);
+    if (verified === null)
       throw new AppException(
         401,
         'INVALID_CREDENTIALS',
         'Invalid email or password',
       );
 
+    const { userId, passwordHash } = verified;
     const now = this.clock.now();
     const familyExpiresAt = addSeconds(now, this.config.refreshTokenTtlSeconds);
     const refreshToken = generateRefreshToken();
@@ -86,21 +79,34 @@ export class SessionsService {
       addSeconds(now, this.config.refreshTokenIdleSeconds),
       familyExpiresAt,
     );
-    await this.prisma.authSessionFamily.create({
-      data: {
-        userId,
-        deviceName: deviceName ?? null,
-        createdAt: now,
-        expiresAt: familyExpiresAt,
-        tokens: {
-          create: {
-            tokenHash: hashRefreshToken(refreshToken),
-            createdAt: now,
-            expiresAt: refreshTokenExpiresAt,
+    await this.prisma.$transaction(async (tx) => {
+      const account = await this.users.lockAccount(tx, userId);
+      if (
+        account?.deactivatedAt !== null ||
+        account.passwordHash !== passwordHash
+      )
+        throw new AppException(
+          401,
+          'INVALID_CREDENTIALS',
+          'Invalid email or password',
+        );
+
+      await tx.authSessionFamily.create({
+        data: {
+          userId,
+          deviceName: deviceName ?? null,
+          createdAt: now,
+          expiresAt: familyExpiresAt,
+          tokens: {
+            create: {
+              tokenHash: hashRefreshToken(refreshToken),
+              createdAt: now,
+              expiresAt: refreshTokenExpiresAt,
+            },
           },
         },
-      },
-    });
+      });
+    }, TRANSACTION_OPTIONS);
     return this.tokenPair(userId, refreshToken, refreshTokenExpiresAt);
   }
 
@@ -118,15 +124,6 @@ export class SessionsService {
     if (outcome.kind === 'failed') {
       throw new AppException(401, outcome.code, REFRESH_TITLES[outcome.code]);
     }
-    // Checked after commit, on its own connection: a transaction never waits for a second one.
-    if (!(await this.users.isActive(outcome.userId))) {
-      await this.revokeFamily(outcome.familyId, 'deactivated');
-      throw new AppException(
-        401,
-        'REFRESH_TOKEN_INVALID',
-        REFRESH_TITLES.REFRESH_TOKEN_INVALID,
-      );
-    }
     return this.tokenPair(
       outcome.userId,
       outcome.refreshToken,
@@ -143,110 +140,133 @@ export class SessionsService {
     if (token) await this.revokeFamily(token.familyId, 'sign-out');
   }
 
-  /** Revokes every family of a user (password change, account deactivation). */
-  async revokeAllForUser(
-    userId: string,
-    reason: RevocationReason,
-  ): Promise<number> {
-    const { count } = await this.prisma.authSessionFamily.updateMany({
-      where: { userId, revokedAt: null },
-      data: { revokedAt: this.clock.now(), revokedReason: reason },
-    });
-    return count;
-  }
-
   async changePassword(
     userId: string,
     currentPassword: string,
     newPassword: string,
   ): Promise<void> {
-    if (!(await this.users.verifyPassword(userId, currentPassword))) {
-      throw new AppException(
+    const invalid = () =>
+      new AppException(
         401,
         'INVALID_CREDENTIALS',
         'Current password is incorrect',
       );
-    }
-    await this.users.changePassword(userId, newPassword);
-    await this.revokeAllForUser(userId, 'password-change');
+    const verifiedHash = await this.users.verifyPassword(
+      userId,
+      currentPassword,
+    );
+    if (verifiedHash === null) throw invalid();
+    const replacement = await this.users.preparePassword(newPassword);
+    await this.prisma.$transaction(async (tx) => {
+      const account = await this.users.lockAccount(tx, userId);
+      if (
+        account?.deactivatedAt !== null ||
+        account.passwordHash !== verifiedHash
+      )
+        throw invalid();
+      await this.users.setPassword(tx, userId, replacement);
+      await this.revokeAllForUser(tx, userId, 'password-change');
+    }, TRANSACTION_OPTIONS);
   }
 
-  private async rotate(tokenHash: string, now: Date): Promise<RefreshOutcome> {
-    try {
-      return await this.prisma.$transaction(async (tx) => {
-        const claim = await tx.authRefreshToken.updateMany({
-          where: { tokenHash, rotatedAt: null, expiresAt: { gt: now } },
-          data: { rotatedAt: now },
-        });
-        const token = await tx.authRefreshToken.findUnique({
-          where: { tokenHash },
-          select: {
-            familyId: true,
-            rotatedAt: true,
-            family: {
-              select: { userId: true, expiresAt: true, revokedAt: true },
-            },
+  async deactivateAccount(userId: string): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      if (!(await this.users.lockAccount(tx, userId))) return false;
+      await this.users.deactivate(userId, tx);
+      await this.revokeAllForUser(tx, userId, 'deactivated');
+      return true;
+    }, TRANSACTION_OPTIONS);
+  }
+
+  private async revokeAllForUser(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    reason: RevocationReason,
+  ): Promise<void> {
+    await tx.authSessionFamily.updateMany({
+      where: { userId, revokedAt: null },
+      data: { revokedAt: this.clock.now(), revokedReason: reason },
+    });
+  }
+
+  private async rotate(
+    tokenHash: string,
+    receivedAt: Date,
+  ): Promise<RefreshOutcome> {
+    return this.prisma.$transaction(async (tx): Promise<RefreshOutcome> => {
+      const reference = await tx.authRefreshToken.findUnique({
+        where: { tokenHash },
+        select: { familyId: true, family: { select: { userId: true } } },
+      });
+      if (!reference) return { kind: 'failed', code: 'REFRESH_TOKEN_INVALID' };
+      const {
+        familyId,
+        family: { userId },
+      } = reference;
+      const account = await this.users.lockAccount(tx, userId);
+      if (account?.deactivatedAt !== null) {
+        await this.revokeFamily(familyId, 'deactivated', tx);
+        return { kind: 'failed', code: 'REFRESH_TOKEN_INVALID' };
+      }
+
+      const [family] = await tx.$queryRaw<
+        { expiresAt: Date; revokedAt: Date | null }[]
+      >`
+        SELECT expires_at AS "expiresAt", revoked_at AS "revokedAt"
+        FROM auth_session_families WHERE id = ${familyId}::uuid FOR NO KEY UPDATE`;
+      const now = this.clock.now();
+      if (family?.revokedAt !== null || family.expiresAt <= now)
+        return { kind: 'failed', code: 'REFRESH_TOKEN_INVALID' };
+
+      const claim = await tx.authRefreshToken.updateMany({
+        where: { tokenHash, rotatedAt: null, expiresAt: { gt: now } },
+        data: { rotatedAt: now },
+      });
+      if (claim.count === 1) {
+        const successor = generateRefreshToken();
+        const expiresAt = minDate(
+          addSeconds(now, this.config.refreshTokenIdleSeconds),
+          family.expiresAt,
+        );
+        await tx.authRefreshToken.create({
+          data: {
+            familyId,
+            tokenHash: hashRefreshToken(successor),
+            createdAt: now,
+            expiresAt,
           },
         });
-        if (token === null)
-          return { kind: 'failed', code: 'REFRESH_TOKEN_INVALID' } as const;
-        const familyActive =
-          token.family.revokedAt === null && token.family.expiresAt > now;
+        return {
+          kind: 'rotated',
+          userId,
+          refreshToken: successor,
+          refreshTokenExpiresAt: expiresAt,
+        };
+      }
 
-        if (claim.count === 1) {
-          if (!familyActive)
-            throw new Rollback({
-              kind: 'failed',
-              code: 'REFRESH_TOKEN_INVALID',
-            });
-          const successor = generateRefreshToken();
-          const expiresAt = minDate(
-            addSeconds(now, this.config.refreshTokenIdleSeconds),
-            token.family.expiresAt,
-          );
-          await tx.authRefreshToken.create({
-            data: {
-              familyId: token.familyId,
-              tokenHash: hashRefreshToken(successor),
-              createdAt: now,
-              expiresAt,
-            },
-          });
-          return {
-            kind: 'rotated',
-            userId: token.family.userId,
-            familyId: token.familyId,
-            refreshToken: successor,
-            refreshTokenExpiresAt: expiresAt,
-          } as const;
-        }
+      const token = await tx.authRefreshToken.findUnique({
+        where: { tokenHash },
+        select: { rotatedAt: true },
+      });
+      if (!token?.rotatedAt)
+        return { kind: 'failed', code: 'REFRESH_TOKEN_INVALID' };
+      if (
+        receivedAt.getTime() - token.rotatedAt.getTime() <
+        this.config.reuseGraceSeconds * 1000
+      )
+        return { kind: 'failed', code: 'REFRESH_TOKEN_SUPERSEDED' };
 
-        if (!familyActive || token.rotatedAt === null) {
-          return { kind: 'failed', code: 'REFRESH_TOKEN_INVALID' } as const;
-        }
-        if (
-          now.getTime() - token.rotatedAt.getTime() <
-          this.config.reuseGraceSeconds * 1000
-        ) {
-          return { kind: 'failed', code: 'REFRESH_TOKEN_SUPERSEDED' } as const;
-        }
-        await tx.authSessionFamily.updateMany({
-          where: { id: token.familyId, revokedAt: null },
-          data: { revokedAt: now, revokedReason: 'reuse' },
-        });
-        return { kind: 'failed', code: 'REFRESH_TOKEN_REUSED' } as const;
-      }, TRANSACTION_OPTIONS);
-    } catch (error) {
-      if (error instanceof Rollback) return error.outcome;
-      throw error;
-    }
+      await this.revokeFamily(familyId, 'reuse', tx);
+      return { kind: 'failed', code: 'REFRESH_TOKEN_REUSED' };
+    }, TRANSACTION_OPTIONS);
   }
 
   private async revokeFamily(
     familyId: string,
     reason: RevocationReason,
+    tx: Prisma.TransactionClient = this.prisma,
   ): Promise<void> {
-    await this.prisma.authSessionFamily.updateMany({
+    await tx.authSessionFamily.updateMany({
       where: { id: familyId, revokedAt: null },
       data: { revokedAt: this.clock.now(), revokedReason: reason },
     });

@@ -105,8 +105,7 @@ export class AdminController {
         'An administrator cannot deactivate their own account',
       );
     }
-    if (!(await this.users.deactivate(params.id)))
+    if (!(await this.sessions.deactivateAccount(params.id)))
       throw new AppException(404, 'NOT_FOUND', 'User not found');
-    await this.sessions.revokeAllForUser(params.id, 'deactivated');
   }
 }

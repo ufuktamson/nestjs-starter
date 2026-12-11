@@ -187,6 +187,34 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "RATE_LIMITED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Rate limited",
+                      "status": 429,
+                      "code": "RATE_LIMITED"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the client can retry",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "summary": "List notes, newest first (cursor pagination)",
@@ -259,6 +287,34 @@
                       "code": "VALIDATION_ERROR"
                     }
                   }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "RATE_LIMITED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Rate limited",
+                      "status": 429,
+                      "code": "RATE_LIMITED"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the client can retry",
+                "schema": {
+                  "type": "integer"
                 }
               }
             }
@@ -356,6 +412,34 @@
                       "code": "VALIDATION_ERROR"
                     }
                   }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "RATE_LIMITED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Rate limited",
+                      "status": 429,
+                      "code": "RATE_LIMITED"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the client can retry",
+                "schema": {
+                  "type": "integer"
                 }
               }
             }
@@ -464,6 +548,34 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "RATE_LIMITED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Rate limited",
+                      "status": 429,
+                      "code": "RATE_LIMITED"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the client can retry",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "summary": "Update a note",
@@ -552,6 +664,34 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "RATE_LIMITED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Rate limited",
+                      "status": 429,
+                      "code": "RATE_LIMITED"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the client can retry",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "summary": "Delete a note",
@@ -592,7 +732,24 @@
             }
           },
           "404": {
-            "description": "Registration is disabled on this server"
+            "description": "Registration is disabled on this server",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "NOT_FOUND": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Registration is disabled on this server",
+                      "status": 404,
+                      "code": "NOT_FOUND"
+                    }
+                  }
+                }
+              }
+            }
           },
           "409": {
             "description": "Email already registered",
@@ -652,6 +809,14 @@
                   }
                 }
               }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the client can retry",
+                "schema": {
+                  "type": "integer"
+                }
+              }
             }
           }
         },
@@ -693,6 +858,34 @@
                       "code": "ACCESS_TOKEN_INVALID"
                     }
                   }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "RATE_LIMITED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Rate limited",
+                      "status": 429,
+                      "code": "RATE_LIMITED"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the client can retry",
+                "schema": {
+                  "type": "integer"
                 }
               }
             }
@@ -790,6 +983,14 @@
                       "code": "RATE_LIMITED"
                     }
                   }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the client can retry",
+                "schema": {
+                  "type": "integer"
                 }
               }
             }
@@ -902,6 +1103,14 @@
                   }
                 }
               }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the client can retry",
+                "schema": {
+                  "type": "integer"
+                }
+              }
             }
           }
         },
@@ -947,6 +1156,34 @@
                       "code": "VALIDATION_ERROR"
                     }
                   }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "RATE_LIMITED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Rate limited",
+                      "status": 429,
+                      "code": "RATE_LIMITED"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the client can retry",
+                "schema": {
+                  "type": "integer"
                 }
               }
             }
@@ -1042,6 +1279,14 @@
                       "code": "RATE_LIMITED"
                     }
                   }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the client can retry",
+                "schema": {
+                  "type": "integer"
                 }
               }
             }
@@ -1150,6 +1395,34 @@
                       "code": "VALIDATION_ERROR"
                     }
                   }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "RATE_LIMITED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Rate limited",
+                      "status": 429,
+                      "code": "RATE_LIMITED"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the client can retry",
+                "schema": {
+                  "type": "integer"
                 }
               }
             }
@@ -1284,6 +1557,34 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "RATE_LIMITED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Rate limited",
+                      "status": 429,
+                      "code": "RATE_LIMITED"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the client can retry",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "summary": "Replace a user’s roles (permission users:manage)",
@@ -1414,6 +1715,34 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "RATE_LIMITED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Rate limited",
+                      "status": 429,
+                      "code": "RATE_LIMITED"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the client can retry",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "summary": "Deactivate an account and revoke all of its sessions (permission users:manage)",
@@ -1434,6 +1763,15 @@
         "responses": {
           "202": {
             "description": "Queued; poll `Location` for the result",
+            "headers": {
+              "Location": {
+                "description": "Relative URL of the queued report",
+                "schema": {
+                  "type": "string",
+                  "format": "uri-reference"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -1456,6 +1794,62 @@
                       "title": "Invalid access token",
                       "status": 401,
                       "code": "ACCESS_TOKEN_INVALID"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "RATE_LIMITED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Rate limited",
+                      "status": 429,
+                      "code": "RATE_LIMITED"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the client can retry",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Report queue unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "SERVICE_UNAVAILABLE": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Report queue unavailable",
+                      "status": 503,
+                      "code": "SERVICE_UNAVAILABLE"
+                    }
+                  },
+                  "INTERNAL_ERROR": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Report queue unavailable",
+                      "status": 503,
+                      "code": "INTERNAL_ERROR"
                     }
                   }
                 }
@@ -1553,6 +1947,62 @@
                       "title": "Invalid report ID",
                       "status": 422,
                       "code": "VALIDATION_ERROR"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "RATE_LIMITED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Rate limited",
+                      "status": 429,
+                      "code": "RATE_LIMITED"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the client can retry",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Report queue unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "SERVICE_UNAVAILABLE": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Report queue unavailable",
+                      "status": 503,
+                      "code": "SERVICE_UNAVAILABLE"
+                    }
+                  },
+                  "INTERNAL_ERROR": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Report queue unavailable",
+                      "status": 503,
+                      "code": "INTERNAL_ERROR"
                     }
                   }
                 }
@@ -1884,7 +2334,8 @@
         "properties": {
           "refreshToken": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "maxLength": 512
           }
         },
         "required": [

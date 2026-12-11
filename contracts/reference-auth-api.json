@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Tamson reference auth API",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "description": "Reference contract shared by the optional auth modules of the Tamson Starter Kits. Source: engineering-standards docs/standards/api-contracts.md#reference-auth-api. Any change is breaking for both clients and servers and needs an ADR.",
     "license": {
       "name": "MIT",
@@ -417,7 +417,7 @@
           },
           "password": {
             "type": "string",
-            "minLength": 8,
+            "minLength": 12,
             "maxLength": 128
           },
           "displayName": {

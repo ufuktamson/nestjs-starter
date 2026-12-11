@@ -19,7 +19,7 @@ No secret is used at build time: configuration is validated when the container s
 
 ## Compose
 
-`compose.yaml` is a local and self-hosting example: `postgres`, `migrate` (runs once, before the API) and `api`. `api` and `migrate` run with a read-only root file system, all capabilities dropped and `no-new-privileges`. Ports bind to `127.0.0.1` only.
+`compose.yaml` is a local and self-hosting example: `postgres`, `migrate` (runs once, before the API) and `api`. `api` and `migrate` run with a read-only root file system, all capabilities dropped and `no-new-privileges`. Ports bind to `127.0.0.1` only. Compose forwards `TRUST_PROXY`, defaulting to `false`.
 <!-- @module redis:start -->
 
 The `redis` service belongs to the Compose profile `redis`, enabled by `COMPOSE_PROFILES=redis` in `.env`.
@@ -33,7 +33,7 @@ curl -s http://127.0.0.1:3000/health/ready
 
 <!-- @module auth:start -->
 
-`JWT_ACCESS_SECRET` is required in production; Compose refuses to start without it. Generate one with `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`.
+Compose forwards `REFRESH_REUSE_GRACE_SECONDS`, defaulting to 10. `JWT_ACCESS_SECRET` is required in production; Compose refuses to start without it. Generate one with `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`.
 
 <!-- @module auth:end -->
 

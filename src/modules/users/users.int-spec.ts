@@ -98,7 +98,9 @@ describe('users over HTTP against PostgreSQL', () => {
       password: PASSWORD,
       displayName: 'Dave',
     });
-    expect(await users.authenticate(' DAVE@example.com', PASSWORD)).toBe(id);
+    expect(
+      await users.authenticate(' DAVE@example.com', PASSWORD),
+    ).toMatchObject({ userId: id });
     expect(await users.authenticate('dave@example.com', 'wrong')).toBeNull();
     expect(await users.authenticate('nobody@example.com', PASSWORD)).toBeNull();
     expect(await users.deactivate(id)).toBe(true);

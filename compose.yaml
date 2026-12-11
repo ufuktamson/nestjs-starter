@@ -50,8 +50,10 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-nestjs_starter}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       CORS_ORIGINS: ${CORS_ORIGINS:-}
+      TRUST_PROXY: '${TRUST_PROXY:-false}'
       SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}
       REDIS_URL: redis://redis:6379/0 # @module redis
+      REFRESH_REUSE_GRACE_SECONDS: '${REFRESH_REUSE_GRACE_SECONDS:-10}' # @module auth
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Set JWT_ACCESS_SECRET in .env} # @module auth
       REGISTRATION_ENABLED: ${REGISTRATION_ENABLED:-true} # @module users
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-} # @module telemetry

@@ -116,15 +116,17 @@ describe('notes over HTTP against PostgreSQL', () => {
     const note = await service.create({ title: 'Cached', body: 'v1' });
 
     await service.get(note.id);
-    expect(await store.get(`notes:${note.id}`)).toContain('"v1"');
+    expect((await store.read(`notes:${note.id}`, 60)).value).toContain('"v1"');
     // A change behind the service's back is not visible until the entry is invalidated.
     await prisma.note.update({ where: { id: note.id }, data: { body: 'v2' } });
     expect((await service.get(note.id)).body).toBe('v1');
 
-    await service.update(note.id, { body: 'v3' });
+    expect(await service.update(note.id, { body: 'v3' })).toMatchObject({
+      body: 'v3',
+    });
     expect((await service.get(note.id)).body).toBe('v3');
     await service.remove(note.id);
-    expect(await store.get(`notes:${note.id}`)).toBeUndefined();
+    expect((await store.read(`notes:${note.id}`, 60)).value).toBeUndefined();
   });
 
   it('counts notes for the statistics used by reports', async () => {

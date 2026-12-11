@@ -15,6 +15,11 @@ import type {
 import { PasswordHasher } from './password-hasher.js';
 import { passwordPolicyErrors } from './password-policy.js';
 
+interface AccountCredential {
+  passwordHash: string;
+  deactivatedAt: Date | null;
+}
+
 const invalidAccessToken = () =>
   new AppException(401, 'ACCESS_TOKEN_INVALID', 'Invalid access token');
 
@@ -73,10 +78,13 @@ export class UsersService {
   }
 
   /**
-   * The ID of the active account with these credentials, or null. Unknown emails, wrong passwords
+   * A credential snapshot for the active account with these credentials, or null. Unknown emails, wrong passwords
    * and deactivated accounts are indistinguishable to the caller and take comparable time.
    */
-  async authenticate(email: string, password: string): Promise<string | null> {
+  async authenticate(
+    email: string,
+    password: string,
+  ): Promise<{ userId: string; passwordHash: string } | null> {
     const user = await this.prisma.user.findUnique({
       where: { email: email.trim().toLowerCase() },
       select: { id: true, passwordHash: true, deactivatedAt: true },
@@ -86,7 +94,7 @@ export class UsersService {
       password,
     );
     return valid && user !== null && user.deactivatedAt === null
-      ? user.id
+      ? { userId: user.id, passwordHash: user.passwordHash }
       : null;
   }
 
@@ -98,36 +106,55 @@ export class UsersService {
     return user !== null && user.deactivatedAt === null;
   }
 
-  async verifyPassword(userId: string, password: string): Promise<boolean> {
+  async verifyPassword(
+    userId: string,
+    password: string,
+  ): Promise<string | null> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { passwordHash: true },
+      select: { passwordHash: true, deactivatedAt: true },
     });
-    return this.hasher.verify(user?.passwordHash ?? null, password);
+    const valid = await this.hasher.verify(
+      user?.passwordHash ?? null,
+      password,
+    );
+    return valid && user?.deactivatedAt === null ? user.passwordHash : null;
   }
 
-  async changePassword(userId: string, newPassword: string): Promise<void> {
+  /** A password hash is a credential version because each replacement has a fresh salt. */
+  async lockAccount(
+    tx: Prisma.TransactionClient,
+    userId: string,
+  ): Promise<AccountCredential | null> {
+    const [credential] = await tx.$queryRaw<AccountCredential[]>`
+      SELECT password_hash AS "passwordHash", deactivated_at AS "deactivatedAt"
+      FROM users WHERE id = ${userId}::uuid FOR NO KEY UPDATE`;
+    return credential ?? null;
+  }
+
+  preparePassword(newPassword: string): Promise<string> {
     this.assertPasswordPolicy(newPassword, 'newPassword');
-    await this.prisma.user.update({
-      where: { id: userId },
-      data: { passwordHash: await this.hasher.hash(newPassword) },
-    });
+    return this.hasher.hash(newPassword);
+  }
+
+  async setPassword(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    passwordHash: string,
+  ): Promise<void> {
+    await tx.user.update({ where: { id: userId }, data: { passwordHash } });
   }
 
   /** Returns false when the account does not exist. Idempotent for deactivated accounts. */
-  async deactivate(userId: string): Promise<boolean> {
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: { deactivatedAt: true },
+  async deactivate(
+    userId: string,
+    tx: Prisma.TransactionClient = this.prisma,
+  ): Promise<boolean> {
+    const { count } = await tx.user.updateMany({
+      where: { id: userId, deactivatedAt: null },
+      data: { deactivatedAt: this.clock.now() },
     });
-    if (user === null) return false;
-    if (user.deactivatedAt === null) {
-      await this.prisma.user.update({
-        where: { id: userId },
-        data: { deactivatedAt: this.clock.now() },
-      });
-    }
-    return true;
+    return count > 0 || (await tx.user.count({ where: { id: userId } })) > 0;
   }
 
   async exists(userId: string): Promise<boolean> {

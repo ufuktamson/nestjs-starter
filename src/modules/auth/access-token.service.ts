@@ -13,6 +13,8 @@ const isStringArray = (value: unknown): value is string[] =>
 interface AccessTokenClaims {
   sub?: unknown;
   roles?: unknown;
+  iat?: unknown;
+  exp?: unknown;
 }
 
 /**
@@ -50,15 +52,28 @@ export class AccessTokenService {
   /** The principal for a valid token, otherwise null. Never throws for bad input. */
   async verify(token: string): Promise<Principal | null> {
     try {
+      const now = Math.floor(this.clock.now().getTime() / 1000);
       const claims = await this.jwt.verifyAsync<AccessTokenClaims>(token, {
         algorithms: ['HS256'],
         secret: this.config.accessTokenSecret,
         issuer: this.config.issuer,
         audience: this.config.audience,
-        clockTimestamp: Math.floor(this.clock.now().getTime() / 1000),
+        clockTimestamp: now,
       });
-      const { sub, roles } = claims;
-      if (typeof sub !== 'string' || !isStringArray(roles)) return null;
+      const { sub, roles, iat, exp } = claims;
+      if (
+        typeof iat !== 'number' ||
+        !Number.isSafeInteger(iat) ||
+        iat > now ||
+        typeof exp !== 'number' ||
+        !Number.isSafeInteger(exp) ||
+        exp <= now ||
+        exp <= iat ||
+        exp - iat > 900 ||
+        typeof sub !== 'string' ||
+        !isStringArray(roles)
+      )
+        return null;
       return { userId: sub, roles };
     } catch {
       return null;

@@ -2,6 +2,10 @@
 
 `npm run init` turns this starter into a project: it writes the identity, removes the optional modules you do not keep, regenerates what depends on them and validates the result before touching your working tree. Lifecycle and rules: engineering-standards `docs/process/project-initialization.md` (stage, verify, apply).
 
+The staged source comes from the commit checked at startup. Before applying the verified
+result, initialization checks that HEAD still matches and the working tree is still clean,
+including untracked files. Intervening edits cause it to stop before applying staged changes.
+
 ## Inputs
 
 | Input                | Rule                                                                                             | Written to                                                                                     |

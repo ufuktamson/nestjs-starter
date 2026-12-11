@@ -7,7 +7,10 @@ import {
 
 import { PUBLIC_EXTENSION } from '../http/principal.js';
 import { API_INFO } from './api-info.js';
+import { documentedProblem } from './api-problem.decorator.js';
 import { FieldErrorDto, ProblemDetailsDto } from './problem-details.dto.js';
+
+export const THROTTLE_EXEMPT = 'x-throttle-exempt';
 
 /** @public Used by modules' OpenAPI document transforms. */
 export type Operation = Record<string, unknown> & {
@@ -54,8 +57,26 @@ export function buildOpenApiDocument(
   const isPublic = (operation: Operation) =>
     operation[PUBLIC_EXTENSION] === true;
   for (const transform of transforms) transform(document, isPublic);
-  for (const operation of operations(document))
+  for (const operation of operations(document)) {
+    if (operation[THROTTLE_EXEMPT] !== true) {
+      const responses = operation.responses as Record<
+        string,
+        Record<string, unknown>
+      >;
+      responses['429'] = {
+        ...(responses['429'] ??
+          documentedProblem(429, 'Rate limited', ['RATE_LIMITED'])),
+        headers: {
+          'Retry-After': {
+            description: 'Seconds until the client can retry',
+            schema: { type: 'integer' },
+          },
+        },
+      };
+    }
     Reflect.deleteProperty(operation, PUBLIC_EXTENSION);
+    Reflect.deleteProperty(operation, THROTTLE_EXEMPT);
+  }
   return document;
 }
 

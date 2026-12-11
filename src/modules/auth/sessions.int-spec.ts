@@ -1,5 +1,13 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
 import {
   createTestApp,
@@ -284,6 +292,80 @@ describe('SessionsService against PostgreSQL', () => {
       await outcome(sessions.signIn('alice@example.com', 'new passphrase 12')),
     ).toBe('OK');
   });
+
+  it('rolls back the password update if PostgreSQL refuses family revocation', async () => {
+    const { user, pair } = await signUp();
+    await prisma.$executeRaw`
+      ALTER TABLE auth_session_families ADD CONSTRAINT review_revoke_failure
+      CHECK (revoked_reason IS DISTINCT FROM 'password-change')`;
+    try {
+      await expect(
+        sessions.changePassword(
+          user.id,
+          PASSWORD,
+          'updated credential passphrase',
+        ),
+      ).rejects.toThrow();
+      expect(await outcome(sessions.signIn(user.email, PASSWORD))).toBe('OK');
+      expect(
+        await outcome(
+          sessions.signIn(user.email, 'updated credential passphrase'),
+        ),
+      ).toBe('INVALID_CREDENTIALS');
+      expect(await outcome(sessions.refresh(pair.refreshToken))).toBe('OK');
+    } finally {
+      await prisma.$executeRaw`ALTER TABLE auth_session_families DROP CONSTRAINT review_revoke_failure`;
+    }
+  });
+
+  it.each(['password change', 'deactivation'] as const)(
+    'rejects sign-in paused after password verification when %s commits first',
+    async (transition) => {
+      const { user, pair } = await signUp();
+      const verified = Promise.withResolvers<undefined>();
+      const resume = Promise.withResolvers<undefined>();
+      const authenticate = users.authenticate.bind(users);
+      vi.spyOn(users, 'authenticate').mockImplementationOnce(
+        async (...input) => {
+          const credential = await authenticate(...input);
+          expect(credential?.userId).toBe(user.id);
+          verified.resolve(undefined);
+          await resume.promise;
+          return credential;
+        },
+      );
+      const pending = outcome(sessions.signIn(user.email, PASSWORD));
+      await verified.promise;
+      try {
+        if (transition === 'password change')
+          await sessions.changePassword(
+            user.id,
+            PASSWORD,
+            'updated credential passphrase',
+          );
+        else expect(await sessions.deactivateAccount(user.id)).toBe(true);
+      } finally {
+        resume.resolve(undefined);
+      }
+      expect(await pending).toBe('INVALID_CREDENTIALS');
+      expect(await outcome(sessions.refresh(pair.refreshToken))).toBe(
+        'REFRESH_TOKEN_INVALID',
+      );
+      expect(
+        await prisma.authSessionFamily.count({ where: { userId: user.id } }),
+      ).toBe(1);
+      if (transition === 'password change') {
+        const fresh = await sessions.signIn(
+          user.email,
+          'updated credential passphrase',
+        );
+        expect(await outcome(sessions.refresh(fresh.refreshToken))).toBe('OK');
+      } else {
+        expect(await sessions.deactivateAccount(user.id)).toBe(true);
+        expect(await users.isActive(user.id)).toBe(false);
+      }
+    },
+  );
 
   it('refuses to refresh for a deactivated account and revokes that family', async () => {
     const { user, pair } = await signUp();

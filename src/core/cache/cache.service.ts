@@ -17,12 +17,19 @@ export class CacheService {
     ttlSeconds: number,
     load: () => Promise<T | null>,
   ): Promise<T | null> {
-    const cached = await this.attempt('get', () => this.store.get(key));
-    if (cached !== undefined) return JSON.parse(cached) as T;
+    const entry = await this.attempt('read', () =>
+      this.store.read(key, ttlSeconds),
+    );
+    if (entry?.value !== undefined) return JSON.parse(entry.value) as T;
     const value = await load();
-    if (value !== null)
-      await this.attempt('set', () =>
-        this.store.set(key, JSON.stringify(value), ttlSeconds),
+    if (entry && value !== null)
+      await this.attempt('fill', () =>
+        this.store.fill(
+          key,
+          entry.generation,
+          JSON.stringify(value),
+          ttlSeconds,
+        ),
       );
     return value;
   }
