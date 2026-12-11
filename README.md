@@ -58,9 +58,9 @@ The `redis` module needs Redis too: `.env.example` sets `COMPOSE_PROFILES=redis`
 
 Seed development data with `npm run build && npm run db:seed` (refused when `NODE_ENV=production`).
 
-Each optional feature serves a practical use case. For example, a BullMQ worker
-uses Redis to run report jobs outside the request. The generated OpenAPI page (\`/docs\`
-during development) describes the endpoints included in your selection.
+The OpenAPI page (`/docs` in development) describes the endpoints included in your selection.
+
+The report example shows how BullMQ and Redis run work outside the request. <!-- @module queue -->
 
 ## Commands
 
