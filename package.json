@@ -99,8 +99,14 @@
     "vitest": "^5.1.2"
   },
   "overrides": {
+    "@nestjs/cli": {
+      "minimatch@11.0.9": "11.0.12"
+    },
     "@prisma/config": {
       "effect": "3.22.6"
+    },
+    "gcp-metadata": {
+      "gaxios": "7.1.4"
     }
   }
 }
