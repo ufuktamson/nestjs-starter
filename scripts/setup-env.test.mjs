@@ -37,6 +37,20 @@ const project = (env) => {
 };
 
 describe('createEnv', () => {
+  it('changes only the keys the example defines (modules already removed)', async () => {
+    const lean =
+      'PORT=3000\nPOSTGRES_PORT=5432\nDATABASE_URL=postgresql://u:p@127.0.0.1:5432/db\n';
+    const { text, notes } = await createEnv(lean, {
+      random,
+      isFree: busy(4000, 5432, 6379),
+    });
+    assert.deepEqual(
+      [...parseEnv(text).keys()],
+      ['PORT', 'POSTGRES_PORT', 'DATABASE_URL'],
+    );
+    assert.equal(notes.length, 2); // the API port and PostgreSQL only
+  });
+
   it('generates the secrets and moves the API to the local API port', async () => {
     const { text, notes, apiPort } = await createEnv(example, {
       random,
@@ -87,7 +101,7 @@ describe('env helpers', () => {
       setEnvValue(text, 'API_PORT', '4000'),
       'A=1\nAPI_PORT=4000      # host port\n',
     );
-    assert.equal(setEnvValue('A=1', 'B', '2'), 'A=1\nB=2\n');
+    assert.equal(setEnvValue('A=1', 'B', '2'), 'A=1'); // unknown keys are left out
     assert.equal(
       setEnvValue('PORT=1\nAPI_PORT=2\n', 'PORT', '9'),
       'PORT=9\nAPI_PORT=2\n',
@@ -101,6 +115,16 @@ describe('env helpers', () => {
     try {
       assert.equal(await isPortFree(port), false);
       assert.equal(await freePort(port, { isFree: busy(port) }), port + 1);
+    } finally {
+      server.close();
+    }
+  });
+
+  it('detects a listener on every interface, as Docker publishes ports', async () => {
+    const server = createServer();
+    await new Promise((resolve) => server.listen(0, '0.0.0.0', resolve));
+    try {
+      assert.equal(await isPortFree(server.address().port), false);
     } finally {
       server.close();
     }

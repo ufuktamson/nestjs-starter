@@ -27,22 +27,32 @@ export function parseEnv(text) {
   return values;
 }
 
-/** Sets KEY=value on its existing or commented-out line (keeping an inline comment), or appends. */
+/** Sets KEY=value on its existing or commented-out line, keeping an inline comment. */
 export function setEnvValue(text, key, value) {
   const line = new RegExp(`^#?\\s*${key}=[^\\s#]*(\\s+#.*)?$`, 'm');
-  if (line.test(text))
-    return text.replace(line, (_, comment = '') => `${key}=${value}${comment}`);
-  return `${text.replace(/\n*$/, '\n')}${key}=${value}\n`;
+  // A key the example lacks belongs to a module the project does not have: leave it out.
+  return text.replace(line, (_, comment = '') => `${key}=${value}${comment}`);
 }
 
-export function isPortFree(port, host = '127.0.0.1') {
+function canListen(port, host) {
   return new Promise((resolve) => {
     const server = createServer();
-    server.once('error', () => resolve(false));
+    // A host without that address family (no IPv6) cannot conflict.
+    server.once('error', (error) =>
+      resolve(['EADDRNOTAVAIL', 'EAFNOSUPPORT'].includes(error.code)),
+    );
     server.listen({ port, host, exclusive: true }, () =>
       server.close(() => resolve(true)),
     );
   });
+}
+
+/** True when nothing listens on the port, locally or on every interface (as Docker publishes). */
+export async function isPortFree(port) {
+  for (const host of ['127.0.0.1', '0.0.0.0', '::']) {
+    if (!(await canListen(port, host))) return false;
+  }
+  return true;
 }
 
 export async function freePort(
@@ -86,6 +96,7 @@ export async function createEnv(
   services.push(['REDIS_PORT', 6379, 'REDIS_URL', 'Redis']);
   // @module redis:end
   for (const [key, standard, urlKey, name] of services) {
+    if (!new RegExp(`^#?\\s*${key}=`, 'm').test(text)) continue;
     const port = await freePort(standard, { isFree });
     if (port === standard) continue;
     text = setEnvValue(text, key, String(port));
