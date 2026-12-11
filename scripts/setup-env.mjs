@@ -176,7 +176,7 @@ async function main() {
     } else {
       const example = readFileSync(path.join(root, '.env.example'), 'utf8');
       const { text, notes, apiPort } = await createEnv(example);
-      writeFileSync(envFile, text, { mode: 0o600 });
+      writeFileSync(envFile, text, { flag: 'wx', mode: 0o600 });
       console.log(
         `✔ Created .env with generated local secrets (never commit it). API port: ${apiPort}.`,
       );

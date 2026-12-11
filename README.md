@@ -41,6 +41,15 @@ npm run start:dev             # http://127.0.0.1:4000/docs (checks .env and the 
 
 It also generates `JWT_ACCESS_SECRET`, which the API and Docker Compose require. <!-- @module auth -->
 
+<!-- @module auth:start -->
+
+If setup selects a different API port, use the URL it reports when configuring your clients.
+Set `AUTH_API_URL` in Next.js `.env.local` and `EXPO_PUBLIC_API_URL` in React Native `.env`,
+then restart Next.js and Metro. Before those files exist, both starters accept
+`npm run setup -- --api-url http://localhost:4001` (replace 4001 with the reported port).
+
+<!-- @module auth:end -->
+
 <!-- @module redis:start -->
 
 The `redis` module needs Redis too: `.env.example` sets `COMPOSE_PROFILES=redis`, so `docker compose up -d postgres redis` starts it.

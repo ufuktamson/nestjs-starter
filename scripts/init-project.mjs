@@ -210,7 +210,7 @@ export function setApiIdentity(source, { displayName, problemTypeBaseUrl }) {
 export function setCopyright(license, holder, year) {
   return license.replace(
     /^Copyright \(c\) .*$/m,
-    `Copyright (c) ${year} ${holder}`,
+    () => `Copyright (c) ${year} ${holder}`,
   );
 }
 
@@ -966,7 +966,7 @@ async function prepareLocalEnv(root) {
   try {
     const example = readFileSync(path.join(root, '.env.example'), 'utf8');
     const result = await createEnv(example);
-    writeFileSync(envFile, result.text, { mode: 0o600 });
+    writeFileSync(envFile, result.text, { flag: 'wx', mode: 0o600 });
     return { created: true, ...result };
   } catch (error) {
     return {

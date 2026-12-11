@@ -137,8 +137,8 @@ describe('identity and metadata', () => {
 
   it('rewrites LICENSE, README and setup blocks', () => {
     assert.equal(
-      setCopyright('Copyright (c) 2026 Someone\n', 'Acme', 2027),
-      'Copyright (c) 2027 Acme\n',
+      setCopyright('Copyright (c) 2026 Someone\n', 'Acme $& Partners', 2027),
+      'Copyright (c) 2027 Acme $& Partners\n',
     );
     assert.equal(
       setReadmeTitle(
