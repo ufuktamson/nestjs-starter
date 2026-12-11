@@ -4,7 +4,7 @@ A self-hosted REST API starter: NestJS 12 on Express, strict TypeScript 6.0, Nod
 
 <!-- @setup:start -->
 
-> **Starter template.** Part of Tamson Starter Kits. Run `npm run init` once to give the project its own identity and choose its modules ([docs/initialization.md](docs/initialization.md)). Phase 3 evidence: [docs/verification.md](docs/verification.md).
+> **Starter template.** Part of [Tamson Starter Kits](https://ufuktamson.github.io/tamson-starter-kits/). Run `npm run init` once to give the project its own identity and choose its modules ([docs/initialization.md](docs/initialization.md)). Phase 3 evidence: [docs/verification.md](docs/verification.md). The [NestJS Starter guide](https://ufuktamson.github.io/tamson-starter-kits/docs/nestjs.html) explains each technology and feature.
 
 <!-- @setup:end -->
 
