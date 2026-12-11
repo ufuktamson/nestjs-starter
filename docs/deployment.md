@@ -15,7 +15,7 @@ The `redis` module adds a Redis server.
 | `runtime` (default) | `dist/` and production dependencies on `node:26.15.0-bookworm-slim` (pinned by digest), user `node` | `node --import ./dist/src/instrument.js dist/src/main.js` |
 | `migrate`           | Prisma CLI, schema, committed migrations, OpenSSL and the schema engine                             | `prisma migrate deploy`, then exits                       |
 
-No secret is used at build time: configuration is validated when the container starts. The image listens on `0.0.0.0:3000` (`HOST`, `PORT`) and has a `HEALTHCHECK` on `/health/live`. The runtime image is about 1 GB uncompressed; see the optional-peer note in [dependencies.md](dependencies.md#maintenance-notes).
+No secret is used at build time: configuration is validated when the container starts. The image listens on `0.0.0.0:3000` (`HOST`, `PORT`) and has a `HEALTHCHECK` on `/health/live`. The runtime image is about 713 MB uncompressed: production dependencies without the Prisma CLI, and no npm or corepack. The `migrate` image (about 1.1 GB) carries the Prisma CLI and runs only `prisma migrate deploy`; see [dependencies.md](dependencies.md#maintenance-notes).
 
 ## Compose
 
@@ -40,6 +40,7 @@ Compose forwards `REFRESH_REUSE_GRACE_SECONDS`, defaulting to 10. `JWT_ACCESS_SE
 ## Production checklist
 
 - Terminate TLS in front of the API (reverse proxy or load balancer) and set `TRUST_PROXY` to the hop count or proxy addresses so that client addresses (rate limits, logs) are correct. Never `true`.
+- Behind a server-side web client such as the Next.js starter, every visitor reaches the API from that server's address, and the per-client sign-in and registration limits become one shared limit. Have the web server forward `X-Forwarded-For` (Next.js starter: `AUTH_FORWARD_CLIENT_ADDRESS=true`, only behind its own proxy) and add the web server's address to `TRUST_PROXY`.
 - Set `CORS_ORIGINS` to the exact browser origins that call the API, or leave it empty for server-to-server use.
 - Keep `SWAGGER_ENABLED` unset (off in production) unless the documentation must be public.
 - Run `migrate` (or `prisma migrate deploy`) before each new API version; migrations are forward-only.

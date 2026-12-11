@@ -16,19 +16,29 @@ FROM deps AS build
 COPY . .
 RUN npm run build
 
+# Production dependencies with the Prisma CLI. npm marks @prisma/client's optional peers (the CLI,
+# TypeScript and their trees) devOptional, so `--omit=dev` alone keeps them.
+FROM ${NODE_IMAGE} AS migrate-deps
+WORKDIR /app
+COPY package.json package-lock.json .npmrc ./
+RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+
+# The API's dependencies only. `--omit=optional` also drops the devOptional CLI tree; the runtime
+# optional packages it removes have fallbacks (docs/dependencies.md).
 FROM ${NODE_IMAGE} AS prod-deps
 WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
-# npm keeps @prisma/client's optional peers (the Prisma CLI, TypeScript) here; docs/deployment.md.
-RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+RUN npm ci --omit=dev --omit=optional --ignore-scripts --no-audit --no-fund
 
-FROM deps AS migrate
+FROM ${NODE_IMAGE} AS migrate
+WORKDIR /app
 # The schema engine needs OpenSSL. Install scripts are off, so the engine binary is fetched here,
 # at build time, instead of at run time into a read-only file system.
 RUN apt-get update \
   && apt-get install -y --no-install-recommends openssl \
   && rm -rf /var/lib/apt/lists/*
-COPY prisma.config.ts ./
+COPY --from=migrate-deps /app/node_modules ./node_modules
+COPY package.json prisma.config.ts ./
 COPY prisma/schema ./prisma/schema
 COPY prisma/migrations ./prisma/migrations
 RUN node_modules/.bin/prisma version
@@ -37,6 +47,8 @@ CMD ["node_modules/.bin/prisma", "migrate", "deploy"]
 
 FROM ${NODE_IMAGE} AS runtime
 WORKDIR /app
+# The API never runs npm or corepack; removing them shrinks the image and its attack surface.
+RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=3000
