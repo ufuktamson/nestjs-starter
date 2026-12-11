@@ -40,7 +40,7 @@ Compose forwards `REFRESH_REUSE_GRACE_SECONDS`, defaulting to 10. `JWT_ACCESS_SE
 ## Production checklist
 
 - Terminate TLS in front of the API (reverse proxy or load balancer) and set `TRUST_PROXY` to the hop count or proxy addresses so that client addresses (rate limits, logs) are correct. Never `true`.
-- Behind a server-side web client such as the Next.js starter, every visitor reaches the API from that server's address, and the per-client sign-in and registration limits become one shared limit. Have the web server forward `X-Forwarded-For` (Next.js starter: `AUTH_FORWARD_CLIENT_ADDRESS=true`, only behind its own proxy) and add the web server's address to `TRUST_PROXY`.
+- When the Next.js starter forwards visitor addresses, set `TRUST_PROXY` to the exact TCP peer address the API sees from Next.js, including any address translation, such as `172.20.0.4`. If the API also accepts traffic through its own edge, list that edge's exact address too. Use address lists for this topology, since the two paths can have different hop counts. Require each public edge to overwrite `X-Forwarded-For` with the verified client address and restrict direct access to Next.js to its edge. Keep `AUTH_FORWARD_CLIENT_ADDRESS=false` if that boundary cannot be enforced.
 - Set `CORS_ORIGINS` to the exact browser origins that call the API, or leave it empty for server-to-server use.
 - Keep `SWAGGER_ENABLED` unset (off in production) unless the documentation must be public.
 - Run `migrate` (or `prisma migrate deploy`) before each new API version; migrations are forward-only.

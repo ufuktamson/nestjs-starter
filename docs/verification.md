@@ -267,3 +267,9 @@ Node 26.15.0, Docker 29.8.2, PostgreSQL 18.7, Redis 8.8.6, macOS arm64.
   - `npm run test:e2e`: 5 of 5.
   - actionlint: no findings.
 - **Not run:** hosted GitHub Actions.
+
+For the Phase 4 delta review, the cached runtime and migration images served the targeted
+proxy-backed browser and web/mobile outage checks in a disposable Compose stack. The browser
+exercised the real NestJS per-address sign-in limit. `TRUST_PROXY=uniquelocal` is a test-only
+setting for the Docker host gateway in this topology. Production deployments should follow the
+[exact-peer guidance](deployment.md#production-checklist).
