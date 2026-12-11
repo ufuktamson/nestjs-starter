@@ -434,10 +434,10 @@ describe('module public APIs after removal', () => {
   // because users/index.ts still exported a DTO that only rbac imports.
   it('drops the users exports that only rbac imports when rbac is removed', () => {
     const root = path.resolve(import.meta.dirname, '..');
-    const index = readFileSync(
-      path.join(root, 'src/modules/users/index.ts'),
-      'utf8',
-    );
+    const file = path.join(root, 'src/modules/users/index.ts');
+    // These tests also run in the initializer's staging copy, where users may be removed.
+    if (!existsSync(file)) return;
+    const index = readFileSync(file, 'utf8');
     const kept = ['users', 'auth', 'redis', 'queue', 'telemetry'];
     const after = applyMarkers(index, { removed: ['rbac'], kept });
     assert.doesNotMatch(after, /UserSummaryDto/);
