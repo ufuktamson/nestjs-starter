@@ -238,3 +238,32 @@ The generated API contains only the core and notes routes and schema. Its new ba
 migration applied to a separately provisioned PostgreSQL database and migration status
 reported it current. Minimal coverage passed 38 tests, with 93.17% lines and 84.07% branches.
 Previous seed and minimal Docker results remain historical evidence.
+
+## Phase 4 integration and quality (2026-12-11)
+
+Node 26.15.0, Docker 29.8.2, PostgreSQL 18.7, Redis 8.8.6, macOS arm64.
+
+- **Clients against this API:** the Compose stack, built from the optimized Dockerfile, served the
+  Next.js live journeys (6 of 6 and 1 of 1) and the React Native live client (8 of 8). The run used
+  60-second access tokens and `TRUST_PROXY=uniquelocal`.
+- **Image (uncompressed, `docker image inspect`):**
+
+  | Image     | Before        | After         | Change |
+  | --------- | ------------- | ------------- | ------ |
+  | `runtime` | 1,047,742,842 | 712,963,369   | −32%   |
+  | `migrate` | 1,619,767,357 | 1,119,971,571 | −31%   |
+  - The runtime image omits the Prisma CLI tree, TypeScript, npm and corepack.
+  - It still runs as user `node` (uid 1000) on a read-only root file system.
+  - `migrate` exited 0.
+  - With `OTEL_EXPORTER_OTLP_ENDPOINT` set, a local receiver got HTTP, Express and Prisma spans and
+    logs.
+
+- **Regression test:** a sign-in paused inside its transaction holds the account row lock. A
+  concurrent password change waits for it, then revokes the late session. The test fails when
+  `FOR NO KEY UPDATE` is removed.
+- **Gates:**
+  - `npm run validate`: unit 48 of 48, scripts 26 of 26, OpenAPI drift.
+  - `npm run test:coverage`: 110 of 110 (lines 94.71%, branches 88.94%).
+  - `npm run test:e2e`: 5 of 5.
+  - actionlint: no findings.
+- **Not run:** hosted GitHub Actions.
