@@ -5,7 +5,7 @@ import { describe, it } from 'node:test';
 import { createPrompter, PromptCancelled } from './prompt.mjs';
 
 /** A prompter over in-memory streams; `answer(text)` types into it. */
-function session({ tty = false } = {}) {
+function session({ tty = false, columns = 100 } = {}) {
   const input = new PassThrough();
   const output = new PassThrough();
   let printed = '';
@@ -16,7 +16,7 @@ function session({ tty = false } = {}) {
       isRaw: false,
       setRawMode: () => input,
     });
-    Object.assign(output, { isTTY: true, columns: 100 });
+    Object.assign(output, { isTTY: true, columns });
   }
   const prompter = createPrompter({ input, output, plain: false });
   // Each answer is sent once the prompt is waiting, as a person would type it.
@@ -101,4 +101,21 @@ describe('prompts on a terminal', () => {
       PromptCancelled,
     );
   });
+});
+
+it('fits question and selection markers into narrow menu rows without losing text', async () => {
+  const { prompter, answer, printed } = session({ tty: true, columns: 42 });
+  const label = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+  answer('\r');
+  await prompter.multiSelect(
+    'A question that fills the available space',
+    [{ value: 'a', label }],
+    { initial: ['a'] },
+  );
+  const rows = printed().split('\n');
+  assert.ok(rows.some((row) => row.includes(label.slice(0, 37))));
+  assert.ok(rows.some((row) => row.trim() === label.slice(37)));
+  assert.ok(
+    rows.filter((row) => !row.includes('✔')).every((row) => row.length <= 41),
+  );
 });

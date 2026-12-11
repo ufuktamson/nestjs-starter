@@ -33,20 +33,25 @@ export function createPrompter({
   const style = (format, text) =>
     plain ? text : styleText(format, text, { stream: output });
   const write = (text) => output.write(text);
-  const width = () => Math.max(40, (output.columns ?? 80) - 1);
-  const fit = (text) =>
-    text.length > width() ? `${text.slice(0, width() - 1)}…` : text;
-  const wrap = (text) => {
+  const width = () => Math.max(1, (output.columns ?? 80) - 1);
+  const wrap = (text, prefix = '') => {
+    const limit = Math.max(1, width() - prefix.length);
     const lines = [];
     let line = '';
-    for (const word of text.split(' ')) {
-      if (line && line.length + word.length + 1 > width()) {
-        lines.push(fit(line));
+    for (const word of text.split(/\s+/)) {
+      if (line && line.length + word.length + 1 > limit) {
+        lines.push(line);
         line = '';
       }
-      line += (line ? ' ' : '') + word;
+      const chars = Array.from(word);
+      while (chars.length > limit) lines.push(chars.splice(0, limit).join(''));
+      line += (line ? ' ' : '') + chars.join('');
     }
-    return [...lines, fit(line)];
+    lines.push(line);
+    return lines.map(
+      (value, index) =>
+        (index === 0 ? prefix : ' '.repeat(prefix.length)) + value,
+    );
   };
   const question = (message) =>
     `${style('cyan', '?')} ${style('bold', message)}`;
@@ -128,8 +133,9 @@ export function createPrompter({
     if (!tty) {
       write(`${question(message)}\n`);
       choices.forEach((choice, index) => {
-        write('  ' + (index + 1) + ') ' + choice.label + '\n');
-        if (choice.description) write('     ' + choice.description + '\n');
+        write(wrap(choice.label, '  ' + (index + 1) + ') ').join('\n') + '\n');
+        if (choice.description)
+          write(wrap(choice.description, '     ').join('\n') + '\n');
       });
       for (;;) {
         write(`Choose 1-${choices.length} (${initial + 1}): `);
@@ -143,11 +149,13 @@ export function createPrompter({
     let index = initial;
     const chosen = await keyLoop(
       () => [
-        ...wrap(message).map(question),
+        ...wrap(message, '? ').map((line) => style('bold', line)),
         ...wrap('Up/down: move  Enter: choose'),
-        ...choices.map((choice, position) => {
-          const line = fit(`${position === index ? '❯' : ' '} ${choice.label}`);
-          return position === index ? style('cyan', line) : line;
+        ...choices.flatMap((choice, position) => {
+          const lines = wrap(choice.label, position === index ? '❯ ' : '  ');
+          return position === index
+            ? lines.map((line) => style('cyan', line))
+            : lines;
         }),
         ...(choices[index].description
           ? wrap(choices[index].description).map((line) => style('dim', line))
@@ -190,8 +198,9 @@ export function createPrompter({
     if (!tty) {
       write(`${question(message)}\n`);
       choices.forEach((choice, index) => {
-        write('  ' + (index + 1) + ') ' + choice.label + '\n');
-        if (choice.description) write('     ' + choice.description + '\n');
+        write(wrap(choice.label, '  ' + (index + 1) + ') ').join('\n') + '\n');
+        if (choice.description)
+          write(wrap(choice.description, '     ').join('\n') + '\n');
       });
       const defaults = selected.map(
         (value) => choices.findIndex((c) => c.value === value) + 1,
@@ -230,14 +239,15 @@ export function createPrompter({
     let change = '';
     await keyLoop(
       () => [
-        ...wrap(message).map(question),
+        ...wrap(message, '? ').map((line) => style('bold', line)),
         ...wrap('Up/down: move  Space: select  Enter: confirm'),
-        ...choices.map((choice, position) => {
-          const mark = selected.includes(choice.value)
-            ? style('green', '◉')
-            : '◯';
-          const line = `${position === index ? '❯' : ' '} ${mark} ${fit(choice.label)}`;
-          return position === index ? style('cyan', line) : line;
+        ...choices.flatMap((choice, position) => {
+          const mark = selected.includes(choice.value) ? '◉' : '◯';
+          const prefix = (position === index ? '❯ ' : '  ') + mark + ' ';
+          const lines = wrap(choice.label, prefix);
+          return position === index
+            ? lines.map((line) => style('cyan', line))
+            : lines;
         }),
         ...(choices[index].description
           ? wrap(choices[index].description).map((line) => style('dim', line))
