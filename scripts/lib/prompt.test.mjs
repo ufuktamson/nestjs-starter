@@ -18,7 +18,7 @@ function session({ tty = false } = {}) {
     });
     Object.assign(output, { isTTY: true, columns: 100 });
   }
-  const prompter = createPrompter({ input, output });
+  const prompter = createPrompter({ input, output, plain: false });
   // Each answer is sent once the prompt is waiting, as a person would type it.
   const answer = (text) => setImmediate(() => input.write(text));
   // eslint-disable-next-line no-control-regex
@@ -58,7 +58,7 @@ describe('prompts without a terminal', () => {
     });
     prompter.close();
     assert.deepEqual(many, ['a', 'b']);
-    assert.match(printed(), /1\) Alpha {2}first/);
+    assert.match(printed(), /1\) Alpha\s+first/);
     assert.match(printed(), /✖ Enter a number from 1 to 3/);
   });
 

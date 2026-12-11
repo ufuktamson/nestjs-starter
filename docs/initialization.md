@@ -1,5 +1,8 @@
 # Initialization
 
+Use `npm run init -- --plain` for numbered menus and unstyled output. Add
+`--verbose` for diagnostics. The review shows the code owner, profile and included features.
+
 `npm run init` turns this starter into a project: it writes the identity, removes the optional modules you do not keep, regenerates what depends on them and validates the result before touching your working tree. Lifecycle and rules: engineering-standards `docs/process/project-initialization.md` (stage, verify, apply).
 
 The staged source comes from the commit checked at startup. Before applying the verified

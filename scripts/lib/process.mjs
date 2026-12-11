@@ -1,6 +1,8 @@
 // Small helpers around child processes, Node.js built-ins only.
 import { spawn, spawnSync } from 'node:child_process';
 
+import { verbose } from './onboarding.mjs';
+
 /** Runs a command synchronously and returns trimmed stdout; throws with stderr on failure. */
 export function run(command, args, options = {}) {
   return runRaw(command, args, options).trim();
@@ -26,7 +28,18 @@ export function runRaw(command, args, options = {}) {
 }
 
 /** Runs a command, streaming its output to a log callback, and resolves with the exit code. */
-export function runStreaming(command, args, { cwd, env, log = () => {} } = {}) {
+export function runStreaming(
+  command,
+  args,
+  {
+    cwd,
+    env,
+    log = (line) => {
+      if (verbose() || /\bwarn(?:ing)?\b/i.test(line))
+        process.stderr.write(line);
+    },
+  } = {},
+) {
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, {
       cwd,

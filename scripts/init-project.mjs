@@ -9,6 +9,15 @@
 // The script never commits, pushes, contacts hosted services, writes credentials, touches a
 // database, or runs git reset, git clean or git checkout. Setup-only: it removes itself at the end.
 import {
+  featureChoices,
+  finishSetup,
+  nested,
+  progress,
+  projectSummary,
+  verbose,
+  welcome,
+} from './lib/onboarding.mjs';
+import {
   chmodSync,
   copyFileSync,
   existsSync,
@@ -388,21 +397,19 @@ const firstProblem = (problems) => problems[0];
 
 /** Asks for the profile, then (for Custom) each optional module. */
 async function promptModules(prompter, manifest) {
-  const names = Object.keys(manifest.modules);
-  const titles = (list) =>
-    list.map((name) => manifest.modules[name].title).join(', ');
   const recommended = profileModules(manifest, 'recommended');
-  const others = names.filter((name) => !recommended.includes(name));
   const profile = await prompter.select('Which features do you want?', [
     {
       value: 'recommended',
       label: 'Recommended',
-      description: `${titles(recommended)}. A good start for most APIs.`,
+      description:
+        'Start with a practical set of features for most projects. Review your choices before creating it.',
     },
     {
       value: 'full',
       label: 'Full',
-      description: `Everything, adding ${titles(others) || 'nothing else'}.`,
+      description:
+        'Try every optional feature, including the ones you can leave out of a smaller project.',
     },
     {
       value: 'minimal',
@@ -413,17 +420,13 @@ async function promptModules(prompter, manifest) {
     {
       value: 'custom',
       label: 'Custom',
-      description: 'Choose each feature yourself.',
+      description: 'Read what each feature does and pick only what you need.',
     },
   ]);
   if (profile !== 'custom') return profileModules(manifest, profile);
   return prompter.multiSelect(
     'Choose the features to keep',
-    names.map((name) => ({
-      value: name,
-      label: manifest.modules[name].title,
-      description: manifest.modules[name].description,
-    })),
+    featureChoices(manifest),
     {
       initial: recommended,
       toggle: (kept, name, on) => toggleModule(manifest, kept, name, on),
@@ -446,10 +449,10 @@ async function promptInputs(manifest, prompter) {
     hint: 'Used in README.md and package.json.',
     validate: (value) => (value ? undefined : 'A description is required'),
   });
-  const copyrightHolder = await prompter.text('Copyright holder', {
+  const copyrightHolder = await prompter.text('Who owns this code?', {
     hint:
-      "Who owns this code: your full name, or your company's legal name. It goes into the MIT " +
-      'LICENSE as "Copyright (c) <year> <holder>". Ask your employer or client if unsure.',
+      'Enter the person or organization that owns this code, for example Maya Chen or Acme Ltd. ' +
+      'This name goes in the MIT license. Check with your employer or client if you are unsure.',
     validate: (value) =>
       value ? undefined : 'Enter the owner as it should appear in LICENSE',
   });
@@ -460,21 +463,17 @@ async function promptInputs(manifest, prompter) {
   });
   packageName ??= '';
   databaseName ??= '';
-  prompter.note(
-    `Technical settings: npm package "${packageName || '(enter one)'}", database ` +
-      `"${databaseName || '(enter one)'}", error type links about:blank.`,
-  );
   const ready =
     packageName !== '' && validatePackageName(packageName).length === 0;
   const review = !ready
     ? true
-    : await prompter.select('Technical settings', [
+    : await prompter.select('Advanced settings', [
         {
           value: false,
-          label: 'Use these suggestions',
+          label: 'Use development defaults',
           description: 'Recommended.',
         },
-        { value: true, label: 'Review and change them' },
+        { value: true, label: 'Edit advanced settings' },
       ]);
   if (review) {
     packageName = await prompter.text('npm package name', {
@@ -525,9 +524,21 @@ class StepError extends Error {
   }
 }
 
-const log = (message) => console.log(`[init] ${message}`);
-const step = (number, title) =>
-  console.log(`\n[init] Step ${number}/8: ${title}`);
+const log = (message) => {
+  if (
+    verbose() ||
+    /^(Warning|Cancelled|Dry run|Delete|Staging kept)/.test(message)
+  ) {
+    console.log('[init] ' + message);
+  }
+};
+const step = (number, title) => {
+  if (verbose()) console.log('[init] Step ' + number + '/8: ' + title);
+  else if (number === 3) progress(1, 3, 'Prepare project files');
+  else if (number === 4)
+    progress(2, 3, 'Install dependencies and verify the project');
+  else if (number === 7) progress(3, 3, 'Save the verified project');
+};
 
 function satisfiesEngine(version) {
   const [major, minor] = version.split('.').map(Number);
@@ -993,7 +1004,6 @@ export function nextSteps(kept, env) {
     '  npm run db:migrate                    # create the tables',
     `  npm run start:dev                     # http://127.0.0.1:${port} (API docs: /docs)`,
     '',
-    'Commit the changes ("git status" lists them); create-tamson-app commits them for you.',
   ];
   return lines.join('\n');
 }
@@ -1002,13 +1012,18 @@ export async function main(
   argv = process.argv.slice(2),
   { cwd = process.cwd() } = {},
 ) {
-  const args = parseArgs(argv);
+  const args = parseArgs(
+    argv.filter((arg) => arg !== '--verbose' && arg !== '--plain'),
+  );
+  if (argv.includes('--plain')) process.env.TAMSON_PLAIN = '1';
+  if (argv.includes('--verbose')) process.env.TAMSON_VERBOSE = '1';
   if (args.help) {
     console.log(
-      'Usage: npm run init [-- --config <file>] [--yes] [--dry-run] [--keep-staging]',
+      'Usage: npm run init [-- --config <file>] [--yes] [--dry-run] [--verbose] [--plain] [--keep-staging]',
     );
     return 0;
   }
+  welcome();
   const root = run('git', ['rev-parse', '--show-toplevel'], { cwd });
   const manifest = readJson(path.join(root, MANIFEST));
   const prompter = args.config ? undefined : createPrompter();
@@ -1023,21 +1038,23 @@ export async function main(
     log('Cancelled; nothing was changed.');
     return 1;
   }
-  const started = Date.now();
 
   let staging;
   let applied = false;
   try {
     const plan = stepValidate(inputs, manifest);
-    const titles = (names) =>
-      names.map((name) => manifest.modules[name].title).join(', ') || 'none';
-    console.log(`
-[init] Plan
-  Project      ${inputs.displayName} (npm ${inputs.packageName}, database ${inputs.databaseName})
-  Features     ${titles(plan.kept)} (${plan.profile} profile)
-  Left out     ${titles(plan.removed)}
-  Error types  ${inputs.problemTypeBaseUrl === null ? 'about:blank' : `${inputs.problemTypeBaseUrl}/<code>`}
-  Modules      keep [${plan.kept.join(', ')}]; remove [${plan.removed.join(', ')}]`);
+    if (!nested() || verbose())
+      console.log(
+        projectSummary({
+          ...inputs,
+          profile: plan.profile,
+          features: plan.kept.map((name) => manifest.modules[name].title),
+          extras: [
+            'Services: PostgreSQL' +
+              (plan.kept.includes('redis') ? ' and Redis' : ''),
+          ],
+        }),
+      );
     step(2, 'Verify workspace safety');
     const head = verifyWorkspaceSafety(root);
     if (args.dryRun) {
@@ -1094,10 +1111,7 @@ export async function main(
     if (leftovers.length > 0)
       log(`Delete these setup-only files by hand: ${leftovers.join(', ')}`);
     const env = await prepareLocalEnv(root);
-    const seconds = Math.round((Date.now() - started) / 1000);
-    console.log(`
-[init] Done in ${seconds} s: ${inputs.displayName} (${plan.profile} profile).
-${nextSteps(plan.kept, env)}`);
+    finishSetup(inputs.displayName, plan.profile, nextSteps(plan.kept, env));
     return 0;
   } catch (error) {
     const number = error instanceof StepError ? error.step : '?';
