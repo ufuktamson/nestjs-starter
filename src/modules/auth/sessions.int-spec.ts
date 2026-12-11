@@ -367,6 +367,44 @@ describe('SessionsService against PostgreSQL', () => {
     },
   );
 
+  it('makes a password change wait for a sign-in that holds the account lock, then revokes it', async () => {
+    const { user } = await signUp();
+    const locked = Promise.withResolvers<undefined>();
+    const resume = Promise.withResolvers<undefined>();
+    const lockAccount = users.lockAccount.bind(users);
+    vi.spyOn(users, 'lockAccount').mockImplementationOnce(async (...input) => {
+      const account = await lockAccount(...input);
+      locked.resolve(undefined);
+      await resume.promise;
+      return account;
+    });
+    const late = sessions.signIn(user.email, PASSWORD, 'late device');
+    await locked.promise;
+    let changed = false;
+    const change = sessions
+      .changePassword(user.id, PASSWORD, 'updated credential passphrase')
+      .then(() => {
+        changed = true;
+      });
+    try {
+      // The sign-in transaction holds the user row lock: the change cannot commit yet.
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      expect(changed).toBe(false);
+    } finally {
+      resume.resolve(undefined);
+    }
+    const pair = await late;
+    await change;
+    expect(await outcome(sessions.refresh(pair.refreshToken))).toBe(
+      'REFRESH_TOKEN_INVALID',
+    );
+    expect(
+      await prisma.authSessionFamily.count({
+        where: { userId: user.id, revokedAt: null },
+      }),
+    ).toBe(0);
+  });
+
   it('refuses to refresh for a deactivated account and revokes that family', async () => {
     const { user, pair } = await signUp();
     await users.deactivate(user.id);
