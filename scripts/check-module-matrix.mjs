@@ -2,9 +2,10 @@
 // Checks every valid selection of optional modules without installing anything: each selection
 // is staged exactly as `npm run init` stages it (stageProject), linked to this checkout's
 // node_modules, and run through the gates that module removal can break: Prisma client
-// generation, formatting as init does, lint, typecheck, Knip, Prisma schema validation and the
-// residue check. npm install, the baseline migration, openapi.json, tests and the build stay with
-// the real initializer, which CI runs for the full and minimal profiles.
+// generation, formatting as init does, lint, typecheck, Knip, Prisma schema validation, the unit
+// tests and the residue check. npm install, the baseline migration, openapi.json and the build
+// stay with the real initializer, which CI runs for the full and minimal profiles; integration
+// and end-to-end tests need PostgreSQL and run there too.
 //
 //   npm run check:modules                        every valid selection
 //   npm run check:modules -- --only users,auth   one selection ("" for none)
@@ -65,6 +66,7 @@ const CHECKS = [
   ['typecheck', npmCommand, ['run', 'typecheck']],
   ['knip', npmCommand, ['run', 'knip']],
   ['prisma validate', npxCommand, ['prisma', 'validate']],
+  ['unit tests', npmCommand, ['test']],
 ];
 
 function parseArgs(argv) {
