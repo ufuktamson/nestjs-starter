@@ -33,7 +33,10 @@ jobs:
           GITLEAKS_ENABLE_SUMMARY: 'false'
       # The action scans an event-specific range and exposes the pinned binary on PATH.
       - name: Scan full Git history
-        run: gitleaks git --redact --log-opts=--all .
+        run: |
+          gitleaks git --redact --log-opts=--all .
+          # The action leaves a report in the checkout even with uploads disabled.
+          rm -f results.sarif
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
