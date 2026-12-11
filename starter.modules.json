@@ -109,7 +109,7 @@
       "residue": ["modules/rbac", "RbacModule", "user_roles", "UserRole"]
     },
     "redis": {
-      "title": "Shared cache and rate limits",
+      "title": "Shared cache and rate limits (Redis)",
       "recommended": false,
       "description": "Reduce repeat database reads and share request limits between API instances. Redis runs as a separate service in Docker.",
       "dependsOn": [],
@@ -126,7 +126,7 @@
       ]
     },
     "queue": {
-      "title": "Background jobs",
+      "title": "Background jobs (BullMQ)",
       "recommended": false,
       "description": "Move slow work out of the request so users get a quick response. BullMQ uses Redis to run jobs and retry failures. Includes a report job example.",
       "dependsOn": ["redis"],
@@ -137,7 +137,7 @@
       "residue": ["integrations/queue", "bullmq", "QueueModule", "note-reports"]
     },
     "telemetry": {
-      "title": "Request tracing",
+      "title": "Request tracing (OpenTelemetry)",
       "recommended": true,
       "description": "Find where a request spends time. OpenTelemetry exports traces after you configure a collector; it is off by default.",
       "dependsOn": [],

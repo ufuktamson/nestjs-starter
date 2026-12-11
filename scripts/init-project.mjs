@@ -451,8 +451,8 @@ async function promptInputs(manifest, prompter) {
   });
   const copyrightHolder = await prompter.text('Who owns this code?', {
     hint:
-      'Enter the person or organization that owns this code, for example Maya Chen or Acme Ltd. ' +
-      'This name goes in the MIT license. Check with your employer or client if you are unsure.',
+      'Enter the person or company that owns the code, for example Maya Chen or Acme Ltd. ' +
+      'The name you enter appears in the MIT license. Check with your employer or client if you are unsure.',
     validate: (value) =>
       value ? undefined : 'Enter the owner as it should appear in LICENSE',
   });
@@ -731,15 +731,18 @@ export function stageProject(
 async function stepDependencies(project) {
   step(4, 'Reconcile dependencies (npm install, then npm ci)');
   await runStreaming(npmCommand, ['install', '--no-audit', '--no-fund'], {
+    operation: 'Resolve dependencies',
     cwd: project,
   });
   const pkgFile = path.join(project, 'package.json');
   const lock = readJson(path.join(project, 'package-lock.json'));
   writeJson(pkgFile, pruneAllowScripts(readJson(pkgFile), lock));
   await runStreaming(npmCommand, ['install', '--no-audit', '--no-fund'], {
+    operation: 'Apply dependency script approvals',
     cwd: project,
   });
   await runStreaming(npmCommand, ['ci', '--no-audit', '--no-fund'], {
+    operation: 'Install locked dependencies',
     cwd: project,
   });
 }
@@ -887,7 +890,10 @@ export function findResidue(project, { manifest, removed, inputs }) {
 async function stepVerifyStaging(project, context) {
   step(6, 'Validate the staged project');
   try {
-    await runStreaming(npmCommand, ['run', 'validate'], { cwd: project });
+    await runStreaming(npmCommand, ['run', 'validate'], {
+      cwd: project,
+      operation: 'Verify staged project',
+    });
   } catch (error) {
     throw new StepError(6, 'npm run validate failed in staging', error.output);
   }
@@ -924,6 +930,7 @@ async function stepApply(root, project, record) {
   }
   log('Files applied; ignored local files (such as .env) were left in place');
   await runStreaming(npmCommand, ['ci', '--no-audit', '--no-fund'], {
+    operation: 'Install project dependencies',
     cwd: root,
   });
   writeJson(path.join(root, MARKER_FILE), record);
