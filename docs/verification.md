@@ -232,3 +232,9 @@ Current runs used Node 26.15.0, npm 11.21.3, disposable PostgreSQL 18.7 and Redi
   typecheck, 84 auth tests and 18 stub tests.
 - The pinned dependencies and Docker build steps are the same as the previous evidence.
   Hosted CI, real client integration and the existing Next.js and mobile release gates remain open.
+
+Fresh minimal initialization from `3b25b28` completed all eight steps and staged validation.
+The generated API contains only the core and notes routes and schema. Its new baseline
+migration applied to a separately provisioned PostgreSQL database and migration status
+reported it current. Minimal coverage passed 38 tests, with 93.17% lines and 84.07% branches.
+Previous seed and minimal Docker results remain historical evidence.
