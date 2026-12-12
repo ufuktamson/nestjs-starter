@@ -280,3 +280,8 @@ The repository is public and GitHub Actions runs on GitHub-hosted runners. At `d
 push run [48885250335](https://github.com/ufuktamson/nestjs-starter/actions/runs/48885250335) passed: checks with Gitleaks,
 audits and every module selection; tests of the full and minimal profiles against PostgreSQL;
 the Docker image build.
+
+**Release v0.1.0 (2026-12-12).** `v0.1.0` is tagged on `e9e0ddf`. Its push run
+[48953536432](https://github.com/ufuktamson/nestjs-starter/actions/runs/48953536432) passed every
+job: checks, tests of both profiles and Docker. `create-tamson-app@0.1.0` from npm resolves this
+tag by default.
