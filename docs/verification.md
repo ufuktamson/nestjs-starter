@@ -273,3 +273,10 @@ proxy-backed browser and web/mobile outage checks in a disposable Compose stack.
 exercised the real NestJS per-address sign-in limit. `TRUST_PROXY=uniquelocal` is a test-only
 setting for the Docker host gateway in this topology. Production deployments should follow the
 [exact-peer guidance](deployment.md#production-checklist).
+
+## Hosted CI (2026-12-12)
+
+The repository is public and GitHub Actions runs on GitHub-hosted runners. At `dda4dba`, the
+push run [48885250335](https://github.com/ufuktamson/nestjs-starter/actions/runs/48885250335) passed: checks with Gitleaks,
+audits and every module selection; tests of the full and minimal profiles against PostgreSQL;
+the Docker image build.
