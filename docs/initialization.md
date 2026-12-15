@@ -56,7 +56,7 @@ Example `init.json` for the minimal profile (`.github/ci/init-minimal.json` is t
 7. The staged result replaces your tracked files (ignored files such as `.env` stay), `npm ci` runs and `.starter-kit.json` records the starter version, standards version, profile and modules.
 8. Leftover setup-only files are removed from the working tree, then Prettier, lint and typecheck run once more.
 
-Nothing is committed, and no database is touched: after initialization, run `docker compose up -d`, `npm run db:migrate`, `npm run test:coverage` and `npm run test:e2e`, then commit.
+Initialization leaves the database untouched. Start Docker with Compose v2 and run `npm run dev`. This starts the selected local services, applies migrations and prints the Swagger URL. For release checks, stop the API, leave its services running and run `npm run test:coverage` and `npm run test:e2e`.
 
 ## Module selections
 
