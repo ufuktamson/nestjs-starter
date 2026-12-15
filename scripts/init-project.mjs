@@ -1009,16 +1009,17 @@ export function nextSteps(kept, env) {
     '  nvm use                               # Node.js version from .nvmrc (or fnm use / volta)',
     `  Start Docker with Compose v2 for PostgreSQL${kept.includes('redis') ? ' and Redis' : ''}.`,
     `  npm run dev                     # http://127.0.0.1:${port}/docs`,
-    '  Try GET /health/ready and POST /v1/notes in the API docs.',
+    '  Try GET /health/ready in the API docs.',
     ...(kept.includes('users') ? ['  Register with POST /v1/users.'] : []),
     ...(kept.includes('auth')
       ? [
           '  POST /v1/auth/sessions returns an access token. Use Authorize to try GET /v1/users/me.',
         ]
       : []),
+    '  Create a note with POST /v1/notes.',
     ...(kept.includes('rbac')
       ? [
-          '  /v1/admin/users requires an administrator. A regular account should receive 403.',
+          '  In another terminal run node scripts/demo-admin.mjs to try GET /v1/admin/users as a temporary admin. A regular account receives 403.',
         ]
       : []),
     ...(kept.includes('queue')

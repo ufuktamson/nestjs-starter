@@ -279,6 +279,11 @@ describe('profiles and the feature picker', () => {
     });
     assert.match(steps, /Created \.env with generated local secrets/);
     assert.match(steps, /nvm use/);
+    assert.doesNotMatch(steps, /demo-admin/);
+    assert.match(
+      nextSteps(['users', 'auth', 'rbac'], { created: true, notes: [] }),
+      /node scripts\/demo-admin\.mjs/,
+    );
     assert.match(steps, /Docker.*PostgreSQL and Redis/);
     assert.match(steps, /npm run dev .*127\.0\.0\.1:4000\/docs/);
     assert.doesNotMatch(

@@ -185,6 +185,17 @@ it('only starts services for the generated development database', async () => {
     isFree: async () => true,
   });
   assert.ok(localServices(text, {}).includes('postgres'));
+  for (const declaration of [
+    'NODE_ENV=production',
+    'export NODE_ENV="production"',
+    'NODE_ENV=production\nNODE_ENV=development',
+    'NODE_ENV=',
+    'NODE_ENV=staging',
+  ]) {
+    for (const env of [{}, { NODE_ENV: 'development' }])
+      assert.equal(localServices(text + '\n' + declaration, env), undefined);
+  }
+  assert.ok(localServices(text + '\nNODE_ENV=development', {}));
   assert.equal(localServices(text, { NODE_ENV: 'production' }), undefined);
   assert.equal(
     localServices(text, { DATABASE_URL: 'postgresql://remote/db' }),

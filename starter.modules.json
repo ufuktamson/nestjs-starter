@@ -105,6 +105,7 @@
         "src/modules/rbac",
         "prisma/schema/rbac.prisma",
         "prisma/seed/rbac.ts",
+        "scripts/demo-admin.mjs",
         "docs/modules/rbac.md"
       ],
       "packages": [],

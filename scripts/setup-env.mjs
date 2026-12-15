@@ -12,6 +12,7 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import path from 'node:path';
+import { parseEnv as parseNodeEnv } from 'node:util';
 import { fileURLToPath } from 'node:url';
 
 /** The API's local port: Next.js uses 3000 and the auth stub 4010. */
@@ -169,14 +170,25 @@ export async function checkSetup(
 
 // Only the generated local Compose database is eligible for unattended migrations.
 export function localServices(text, env = process.env) {
-  const values = parseEnv(text);
+  const file = parseNodeEnv(text);
+  // Reject ambiguous declarations, including quoted or exported production overrides.
+  const modes = text
+    .split(/\r?\n/)
+    .filter((line) => /^\s*(?:export\s+)?NODE_ENV\s*=/.test(line));
+  if (
+    modes.length > 1 ||
+    (modes.length && file.NODE_ENV !== 'development') ||
+    (file.NODE_ENV !== undefined && file.NODE_ENV !== 'development')
+  )
+    return undefined;
+  const values = new Map(Object.entries(file));
   const port = values.get('POSTGRES_PORT') ?? '5432';
   const password = values.get('POSTGRES_PASSWORD');
   const database = values.get('POSTGRES_DB');
   const url = `postgresql://app:${password}@127.0.0.1:${port}/${database}`;
   if (
     !text.startsWith('# Created by `npm run setup`') ||
-    (env.NODE_ENV && env.NODE_ENV !== 'development') ||
+    (env.NODE_ENV !== undefined && env.NODE_ENV !== 'development') ||
     values.get('POSTGRES_USER') !== 'app' ||
     !/^[a-f0-9]{48}$/.test(password ?? '') ||
     !/^\w+$/.test(database ?? '') ||
@@ -225,7 +237,7 @@ function startLocal(text) {
     );
     return 1;
   }
-  const values = parseEnv(text);
+  const values = new Map(Object.entries(parseNodeEnv(text)));
   const migrate = spawnSync(
     process.execPath,
     [process.env.npm_execpath, 'run', 'db:migrate'],

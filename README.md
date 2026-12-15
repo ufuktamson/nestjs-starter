@@ -61,6 +61,8 @@ The OpenAPI page (`/docs` in development) describes the endpoints included in yo
 
 The report example shows how BullMQ and Redis run work outside the request. <!-- @module queue -->
 
+Run `node scripts/demo-admin.mjs` in a second terminal to test a temporary administrator. <!-- @module rbac -->
+
 ## Commands
 
 | Command                       | Verifies                                                                                                           | Requires             |
