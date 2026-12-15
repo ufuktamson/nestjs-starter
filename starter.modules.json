@@ -21,7 +21,11 @@
     ],
     "databaseNameFiles": ["compose.yaml", ".env.example"]
   },
-  "templateOnly": ["docs/verification.md", "docs/initialization.md"],
+  "templateOnly": [
+    "CHANGELOG.md",
+    "docs/verification.md",
+    "docs/initialization.md"
+  ],
   "setupOnly": {
     "paths": [
       "scripts/init-project.mjs",

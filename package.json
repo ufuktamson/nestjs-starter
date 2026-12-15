@@ -14,6 +14,7 @@
     "build": "prisma generate && nest build && swc prisma/seed -d dist --config-file .swcrc --quiet",
     "start": "node --env-file-if-exists=.env --enable-source-maps --import ./dist/src/instrument.js dist/src/main.js",
     "setup": "node scripts/setup-env.mjs",
+    "dev": "node scripts/setup-env.mjs --dev && npm run start:dev",
     "prestart:dev": "node scripts/setup-env.mjs --check",
     "start:dev": "nest start --watch --exec \"node --env-file-if-exists=.env --enable-source-maps --import ./dist/src/instrument.js\"",
     "format": "prettier --write .",

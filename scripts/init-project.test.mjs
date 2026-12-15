@@ -279,10 +279,19 @@ describe('profiles and the feature picker', () => {
     });
     assert.match(steps, /Created \.env with generated local secrets/);
     assert.match(steps, /nvm use/);
-    assert.match(steps, /docker compose up -d postgres redis/);
-    assert.match(
+    assert.match(steps, /Docker.*PostgreSQL and Redis/);
+    assert.match(steps, /npm run dev .*127\.0\.0\.1:4000\/docs/);
+    assert.doesNotMatch(
       steps,
-      /npm run db:migrate[\s\S]*npm run start:dev .*127\.0\.0\.1:4000/,
+      /docker compose up|npm run db:migrate|sessions|reports/,
+    );
+    assert.match(
+      nextSteps(['users', 'auth', 'queue'], {
+        created: true,
+        notes: [],
+        apiPort: 4001,
+      }),
+      /4001[\s\S]*sessions[\s\S]*note-reports/,
     );
     assert.match(
       nextSteps([], { created: false, notes: [] }),
