@@ -998,7 +998,7 @@ async function prepareLocalEnv(root) {
 /** The commands that take a fresh project to a running API, in order. */
 export function nextSteps(kept, env) {
   const port = env.apiPort ?? LOCAL_API_PORT;
-  const services = kept.includes('redis') ? 'postgres redis' : 'postgres';
+
   const lines = [
     env.created
       ? `Created .env with generated local secrets (ignored by Git). API port: ${port}.`
@@ -1007,9 +1007,32 @@ export function nextSteps(kept, env) {
     '',
     'Next steps',
     '  nvm use                               # Node.js version from .nvmrc (or fnm use / volta)',
-    `  docker compose up -d ${services.padEnd(16)} # ${kept.includes('redis') ? 'PostgreSQL and Redis' : 'PostgreSQL'} in Docker`,
-    '  npm run db:migrate                    # create the tables',
-    `  npm run start:dev                     # http://127.0.0.1:${port} (API docs: /docs)`,
+    `  Start Docker with Compose v2 for PostgreSQL${kept.includes('redis') ? ' and Redis' : ''}.`,
+    `  npm run dev                     # http://127.0.0.1:${port}/docs`,
+    '  Try GET /health/ready in the API docs.',
+    ...(kept.includes('users') ? ['  Register with POST /v1/users.'] : []),
+    ...(kept.includes('auth')
+      ? [
+          '  POST /v1/auth/sessions returns an access token. Use Authorize to try GET /v1/users/me.',
+        ]
+      : []),
+    '  Create a note with POST /v1/notes.',
+    ...(kept.includes('rbac')
+      ? [
+          '  In another terminal run node scripts/demo-admin.mjs to try GET /v1/admin/users as a temporary admin. A regular account receives 403.',
+        ]
+      : []),
+    ...(kept.includes('queue')
+      ? [
+          '  POST /v1/note-reports queues a job. Check its ID with GET /v1/note-reports/{id}.',
+        ]
+      : []),
+    ...(kept.includes('telemetry')
+      ? [
+          '  Trace export requires an OpenTelemetry collector and starts disabled.',
+        ]
+      : []),
+    '  To stop the services after development, run docker compose stop.',
     '',
   ];
   return lines.join('\n');

@@ -31,11 +31,10 @@ Requirements: Node.js 26.15 or later 26.x (`.nvmrc`), npm 11, Docker with Compos
 ```sh
 nvm install && nvm use        # Node.js from .nvmrc (or fnm use / volta)
 npm ci
-npm run setup                 # creates .env: generated local secrets, free ports
-docker compose up -d postgres
-npm run db:migrate
-npm run start:dev             # http://127.0.0.1:4000/docs (checks .env and the port first)
+npm run dev                   # Docker Compose v2 required, serves API docs at /docs
 ```
+
+After generation, just run `npm run dev`. It prepares missing local settings, waits for PostgreSQL, applies migrations and runs the API with reload. Open the printed URL (usually <http://127.0.0.1:4000/docs>) and try `GET /health/ready` and `POST /v1/notes`. Run `docker compose stop` when finished. For a custom database, manage services and migrations yourself and use `npm run start:dev`.
 
 `npm run setup` never overwrites `.env`. It generates a random database password and moves the API to port 4000, so it runs beside a Next.js app on 3000. When a port is taken (another PostgreSQL on 5432, for example), it picks the next free one and says so. A project created with `npm run init` or `create-tamson-app` already has its `.env`.
 
@@ -52,7 +51,7 @@ then restart Next.js and Metro. Before those files exist, both starters accept
 
 <!-- @module redis:start -->
 
-The `redis` module needs Redis too: `.env.example` sets `COMPOSE_PROFILES=redis`, so `docker compose up -d postgres redis` starts it.
+`npm run dev` starts Redis automatically with the `redis` module. `.env.example` sets `COMPOSE_PROFILES=redis`, so `docker compose up -d postgres redis` starts it.
 
 <!-- @module redis:end -->
 
@@ -61,6 +60,8 @@ Seed development data with `npm run build && npm run db:seed` (refused when `NOD
 The OpenAPI page (`/docs` in development) describes the endpoints included in your selection.
 
 The report example shows how BullMQ and Redis run work outside the request. <!-- @module queue -->
+
+Run `node scripts/demo-admin.mjs` in a second terminal to test a temporary administrator. <!-- @module rbac -->
 
 ## Commands
 

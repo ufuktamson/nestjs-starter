@@ -1,5 +1,7 @@
 # Module: rbac
 
+With `npm run dev` running, use `node scripts/demo-admin.mjs` in another terminal. The demo creates a temporary local administrator, signs in, lists users through the protected API and removes the account. It prints only the result. Existing users keep their roles.
+
 Roles and permissions. Owns `prisma/schema/rbac.prisma` (`user_roles`), `prisma/seed/rbac.ts` and `src/modules/rbac/`. Requires `auth`.
 
 - Roles are stored per user; permissions are mapped from roles in code (`permissions.ts`): `admin` → `users:read`, `users:manage`; `support` → `users:read`. Unknown roles grant nothing.

@@ -7,10 +7,12 @@
 //
 //   npm run setup              create .env if it is missing, then check
 //   npm run setup -- --check   check only (runs automatically before npm run start:dev)
+import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import path from 'node:path';
+import { parseEnv as parseNodeEnv } from 'node:util';
 import { fileURLToPath } from 'node:url';
 
 /** The API's local port: Next.js uses 3000 and the auth stub 4010. */
@@ -166,6 +168,94 @@ export async function checkSetup(
   return problems;
 }
 
+// Only the generated local Compose database is eligible for unattended migrations.
+export function localServices(text, env = process.env) {
+  const file = parseNodeEnv(text);
+  // Reject ambiguous declarations, including quoted or exported production overrides.
+  const modes = text
+    .split(/\r?\n/)
+    .filter((line) => /^\s*(?:export\s+)?NODE_ENV\s*=/.test(line));
+  if (
+    modes.length > 1 ||
+    (modes.length && file.NODE_ENV !== 'development') ||
+    (file.NODE_ENV !== undefined && file.NODE_ENV !== 'development')
+  )
+    return undefined;
+  const values = new Map(Object.entries(file));
+  const port = values.get('POSTGRES_PORT') ?? '5432';
+  const password = values.get('POSTGRES_PASSWORD');
+  const database = values.get('POSTGRES_DB');
+  const url = `postgresql://app:${password}@127.0.0.1:${port}/${database}`;
+  if (
+    !text.startsWith('# Created by `npm run setup`') ||
+    (env.NODE_ENV !== undefined && env.NODE_ENV !== 'development') ||
+    values.get('POSTGRES_USER') !== 'app' ||
+    !/^[a-f0-9]{48}$/.test(password ?? '') ||
+    !/^\w+$/.test(database ?? '') ||
+    !/^\d+$/.test(port) ||
+    values.get('DATABASE_URL') !== url ||
+    [
+      'DATABASE_URL',
+      'POSTGRES_USER',
+      'POSTGRES_DB',
+      'POSTGRES_PASSWORD',
+      'POSTGRES_PORT',
+      'PORT',
+      'COMPOSE_FILE',
+      'DOCKER_HOST',
+      'DOCKER_CONTEXT',
+    ].some((key) => env[key] !== undefined && env[key] !== values.get(key))
+  )
+    return undefined;
+  const services = ['postgres'];
+  // @module redis:start
+  if (
+    values.get('REDIS_URL') ===
+    'redis://127.0.0.1:' + (values.get('REDIS_PORT') ?? '6379') + '/0'
+  )
+    services.push('redis');
+  // @module redis:end
+  return services;
+}
+
+function startLocal(text) {
+  const services = localServices(text);
+  if (!services) {
+    console.error(
+      'Custom environment detected. Start your database, review migrations and use npm run start:dev.',
+    );
+    return 1;
+  }
+  const docker = spawnSync(
+    'docker',
+    ['compose', '-f', 'compose.yaml', 'up', '--detach', '--wait', ...services],
+    { stdio: 'inherit' },
+  );
+  if (docker.status !== 0) {
+    console.error(
+      'Start Docker with Compose v2, check for occupied service ports, then retry npm run dev.',
+    );
+    return 1;
+  }
+  const values = new Map(Object.entries(parseNodeEnv(text)));
+  const migrate = spawnSync(
+    process.execPath,
+    [process.env.npm_execpath, 'run', 'db:migrate'],
+    {
+      stdio: 'inherit',
+      env: { ...process.env, DATABASE_URL: values.get('DATABASE_URL') },
+    },
+  );
+  if (migrate.status !== 0) {
+    console.error(
+      'Check docker compose ps and the migration error above, then retry npm run dev.',
+    );
+    return 1;
+  }
+  console.log(`Local API docs: http://127.0.0.1:${values.get('PORT')}/docs`);
+  return 0;
+}
+
 async function main() {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   const checkOnly = process.argv.includes('--check');
@@ -185,6 +275,8 @@ async function main() {
   }
   const problems = await checkSetup(root);
   for (const problem of problems) console.error(`✖ ${problem}`);
+  if (!problems.length && process.argv.includes('--dev'))
+    return startLocal(readFileSync(envFile, 'utf8'));
   if (problems.length === 0 && !checkOnly)
     console.log('✔ Local setup looks good.');
   return problems.length === 0 ? 0 : 1;
